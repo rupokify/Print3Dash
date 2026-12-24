@@ -1,6 +1,7 @@
 # Print3Dash
 
-A local dashboard for Qidi 3D printers that run Klipper and Moonraker (tested on a Qidi Plus 5).
+A local, read-only dashboard for 3D printers that run **Klipper with Moonraker**. It was built for, and has only been
+tested on, a **Qidi Plus 5**. See [Supported printers](#supported-printers) to check whether yours will work.
 It shows each print, how much filament it used, live temperatures and the camera, and the printer's
 details (fans, sensors, bed mesh, files, timelapses).
 
@@ -13,6 +14,28 @@ details (fans, sensors, bed mesh, files, timelapses).
 - **Several printers.** Add as many as you have (up to 24). Each gets its own dashboard, and *All printers* shows them side by side.
 - **Login.** The first time you open the dashboard it asks you to create a user name and password. After that it asks you to sign in. See [Login](#login).
 - **Runs anywhere.** Python, or Docker on a NAS. It is not installed on the printer.
+
+## Supported printers
+
+Print3Dash talks to **Moonraker**, the web service that Klipper-based printers use. If your printer has Moonraker, it
+can be added. If it doesn't, it can't, whatever the brand.
+
+**Quick check:** open `http://<your printer's address>:7125/server/info` in a browser. If you see some text starting with
+`{"result": ...`, Print3Dash can use that printer. If your Moonraker is on another port, enter the address with the
+port, for example `192.168.1.50:4408`.
+
+| | Printers |
+|---|---|
+| **Tested** | Qidi Plus 5 |
+| **Expected to work, not tested** | Other Qidi printers on QIDI's Klipper-based firmware (for example Plus 4, Q1 Pro, X-Max 3, X-Plus 3). Printers that ship with Moonraker, such as the Sovol SV08. Printers you have set up yourself with Klipper and Moonraker, such as Voron and RatRig builds. |
+| **May work, depends on the firmware** | Printers that offer Klipper as an option or in a modified firmware (for example some Creality K1 and Elegoo Neptune 4 setups). Check with the quick test above. |
+| **Not supported** | **Bambu Lab printers (X1, P1, A1 and so on):** they use their own protocol, not Moonraker. **Prusa printers** (PrusaLink). **OctoPrint-only** setups. **Printers on Marlin firmware** without Moonraker (many stock Ender-style printers). Printers that only work through their maker's cloud app. |
+
+Some Qidi-specific features, such as the Qidi Box panel on the Advanced page, only show up when the printer reports them.
+Everything else works with any Moonraker printer.
+
+If you try a printer that isn't in the tested row, please [open an issue](https://github.com/rupokify/Print3Dash/issues)
+and say whether it worked, so this list can grow from real results.
 
 ## Screenshots
 
