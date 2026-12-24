@@ -113,7 +113,64 @@ Recording is set per printer, and price per kg and currency for everything, in t
 - **How it works:** one account. The password is stored only as a salted scrypt hash. A sign-in lasts 14 days and
   lives in an HttpOnly, SameSite cookie. Five wrong passwords from one address lock sign-in from it for 5 minutes.
   Everything under `/api` (including the camera and timelapse videos) needs a sign-in, except `/api/health`.
-- **Behind a reverse proxy:** forward the `Host` and `X-Forwarded-Proto` headers so the cookie gets the Secure flag on HTTPS.
+- **Behind a reverse proxy:** see [HTTPS and remote access](#https-and-remote-access).
+
+## HTTPS and remote access
+
+Print3Dash speaks plain HTTP. That is fine on your home network. If you want to open it from outside your home, or just
+want a padlock, put it behind a reverse proxy that handles HTTPS.
+
+- **Don't forward port 8080 from your router straight to the internet.** A VPN such as WireGuard or Tailscale is the
+  safest way to reach it away from home: you connect to your home network, then use the normal address.
+- If you do expose it, use HTTPS and a strong password. Anyone who gets in can see your prints and camera (but can't change anything on the printer).
+
+A reverse proxy needs to do two things for Print3Dash: pass on the **original `Host` header** (the app refuses
+sign-ins and changes that come from a different site name) and send **`X-Forwarded-Proto: https`** (so the sign-in cookie
+gets the `Secure` flag). Once you use HTTPS, always open the HTTPS address: the cookie isn't sent over plain HTTP.
+
+**Caddy** (gets and renews certificates by itself for a public domain name). Caddy sends both headers for you:
+
+```
+print3dash.example.com {
+    reverse_proxy 127.0.0.1:8080
+}
+```
+
+For a name that only works inside your home, add `tls internal` inside the braces. Caddy then makes its own certificate,
+which your browser will ask you to trust.
+
+**nginx** (you add the certificate yourself, for example with Let's Encrypt):
+
+```nginx
+server {
+    listen 443 ssl;
+    server_name print3dash.example.com;
+    # ssl_certificate and ssl_certificate_key go here
+
+    location / {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-Proto https;
+    }
+
+    # the live camera is a long-running stream
+    location /api/camera/stream {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_buffering off;
+        proxy_read_timeout 1h;
+    }
+}
+```
+
+If the proxy runs in Docker too, use the container name (for example `print3dash:8080`) instead of `127.0.0.1:8080`
+and put both containers on the same Docker network.
+
+Notes:
+- Print3Dash counts wrong passwords per address. Behind a proxy every visitor shares the proxy's address, so five wrong
+  passwords from anyone lock sign-in for everyone for 5 minutes. For personal use that is fine.
+- To check it works, sign in over HTTPS, then look at the `p3d_session` cookie in your browser's developer tools: it should say `Secure`.
 
 ## Development
 
