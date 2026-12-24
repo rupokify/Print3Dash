@@ -446,6 +446,11 @@ def create_app(settings: Settings, db: Database | None = None, mr_factory: Calla
     # ---- dashboard
     app.mount("/assets", StaticFiles(directory=STATIC), name="assets")
 
+    @app.get("/favicon.ico", include_in_schema=False)
+    async def favicon():
+        # browsers ask for this by name, signed in or not; without it they would be handed the HTML page
+        return FileResponse(STATIC / "favicon.ico", media_type="image/x-icon", headers={"Cache-Control": "public, max-age=86400"})
+
     @app.get("/{full_path:path}")
     async def spa(full_path: str):
         if full_path.startswith("api/"):

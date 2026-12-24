@@ -142,6 +142,16 @@ def test_print_detail_without_a_reachable_printer_just_has_no_timelapse(settings
     assert c.get("/api/prints/000001").json()["timelapse"] is None
 
 
+def test_favicon_is_served_to_everyone_and_is_not_the_html_page(settings, db):
+    _, c = make(settings, db)   # login is on, and nobody is signed in
+    ico = c.get("/favicon.ico")
+    assert ico.status_code == 200 and ico.headers["content-type"] == "image/x-icon" and ico.content[:4] == b"\x00\x00\x01\x00"
+    assert c.get("/assets/favicon.svg").headers["content-type"].startswith("image/svg+xml")
+    assert c.get("/assets/apple-touch-icon.png").content[:4] == b"\x89PNG"
+    html = c.get("/").text
+    assert 'rel="icon"' in html and "/assets/favicon.svg" in html and 'rel="apple-touch-icon"' in html
+
+
 def test_card_statuses(settings, db):
     pid = db.add_printer("Workshop", "10.0.0.1")
     app, c = make(settings, db)
