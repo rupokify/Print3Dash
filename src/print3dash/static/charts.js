@@ -90,28 +90,62 @@ const U = (() => {
     return steps.find((s) => s >= v * 1.05) || Math.ceil(v / 1000) * 1000;
   };
 
+  // small drawing helpers
+  let uidN = 0;
+  const uid = (p) => `${p}${++uidN}`;
+  const clamp01 = (x) => Math.min(1, Math.max(0, x || 0));
+  const polar = (cx, cy, r, deg) => { const a = (deg * Math.PI) / 180; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; };
+  const arcPath = (cx, cy, r, a0, a1) => {
+    const [x0, y0] = polar(cx, cy, r, a0), [x1, y1] = polar(cx, cy, r, a1);
+    return `M${x0.toFixed(2)} ${y0.toFixed(2)}A${r} ${r} 0 ${Math.abs(a1 - a0) > 180 ? 1 : 0} ${a1 > a0 ? 1 : 0} ${x1.toFixed(2)} ${y1.toFixed(2)}`;
+  };
+  const hex3 = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+  const rampAt = (stops, t) => {
+    t = clamp01(t);
+    const n = stops.length - 1, i = Math.min(Math.floor(t * n), n - 1), u = t * n - i;
+    const a = hex3(stops[i]), b = hex3(stops[i + 1]);
+    return "#" + a.map((v, k) => Math.round(v + (b[k] - v) * u).toString(16).padStart(2, "0")).join("");
+  };
+  const RAMPS = {
+    heat: ["#12B5A2", "#43D9C5", "#F5C451", "#FF9A55", "#FF6A1A", "#E5383B"],
+    cool: ["#12B5A2", "#43D9C5", "#6FE3F0"],
+    speed: ["#4361EE", "#6C8BFF", "#43D9C5"],
+    orange: ["#FFB070", "#FF7A2F", "#FF5A12"],
+  };
+  // a smooth curve through the points that never overshoots between two of them
+  const smoothPath = (pts) => {
+    if (!pts.length) return "";
+    let d = `M${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2;
+      const lo = Math.min(p1[1], p2[1]), hi = Math.max(p1[1], p2[1]);
+      const cy1 = Math.max(lo, Math.min(hi, p1[1] + (p2[1] - p0[1]) / 6)), cy2 = Math.max(lo, Math.min(hi, p2[1] - (p3[1] - p1[1]) / 6));
+      d += `C${(p1[0] + (p2[0] - p0[0]) / 6).toFixed(1)} ${cy1.toFixed(1)} ${(p2[0] - (p3[0] - p1[0]) / 6).toFixed(1)} ${cy2.toFixed(1)} ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`;
+    }
+    return d;
+  };
+
   function spark(vals, color) {
-    const pts = [];
-    const n = vals.length;
     const nums = vals.filter((x) => x != null);
     if (nums.length < 2) return '<div style="height:48px"></div>';
-    const mx = Math.max(...nums), mn = Math.min(...nums);
-    vals.forEach((x, i) => { if (x != null) pts.push([(i * 120) / (n - 1), 32 - ((x - mn) / (mx - mn || 1)) * 28]); });
-    const line = pts.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ");
-    const area = `${line} ${pts[pts.length - 1][0].toFixed(1)},36 ${pts[0][0].toFixed(1)},36`;
-    return `<svg viewBox="0 0 120 36" preserveAspectRatio="none" width="100%" height="40" style="display:block;margin-top:8px" aria-hidden="true"><polygon points="${area}" fill="${color}" fill-opacity=".16"/><polyline points="${line}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>`;
+    const n = vals.length, mx = Math.max(...nums), mn = Math.min(...nums), W = 240, H = 46;
+    const pts = [];
+    vals.forEach((x, i) => { if (x != null) pts.push([2 + (i * (W - 4)) / (n - 1), H - 8 - ((x - mn) / (mx - mn || 1)) * (H - 18)]); });
+    const line = smoothPath(pts), id = uid("sp"), last = pts[pts.length - 1];
+    return `<div style="position:relative;margin-top:8px"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" width="100%" height="46" aria-hidden="true" style="display:block"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${color}" stop-opacity=".35"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></linearGradient></defs><path d="${line}L${last[0].toFixed(1)} ${H}L${pts[0][0].toFixed(1)} ${H}Z" fill="url(#${id})"/><path d="${line}" fill="none" stroke="${color}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg><i class="sdot" style="left:${((last[0] / W) * 100).toFixed(1)}%;top:${((last[1] / H) * 100).toFixed(1)}%;background:${color}"></i></div>`;
   }
 
   function areaChart(values, dates) {
     const n = values.length;
     const peak = Math.max(...values, 0);
     const mx = niceMax(peak);
-    const pts = values.map((v, i) => [n > 1 ? (i * 640) / (n - 1) : 0, 189 - (v / mx) * 189]);
-    const line = pts.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ");
-    const area = `${line} 640,190 0,190`;
+    const Y = (v) => 189 - (v / mx) * 189;
+    const pts = values.map((v, i) => [n > 1 ? (i * 640) / (n - 1) : 0, Y(v)]);
+    const line = smoothPath(pts), id = uid("ar"), lg = uid("al");
     const peakI = values.indexOf(peak);
-    const peakX = n > 1 ? (peakI / (n - 1)) * 100 : 0;
+    const peakX = n > 1 ? (peakI / (n - 1)) * 100 : 0, peakY = Y(peak);
     const lastY = (values[n - 1] / mx) * 189;
+    const avg = n ? values.reduce((a, b) => a + b, 0) / n : 0;
     const ticks = [mx, (mx * 2) / 3, mx / 3, 0].map((t) => Math.round(t));
     const d0 = dates[0], d1 = dates[n - 1], dm = dates[Math.floor(n / 2)];
     const fd = (s) => new Date(s + "T12:00:00").toLocaleDateString([], { day: "numeric", month: "short" });
@@ -120,13 +154,19 @@ const U = (() => {
       <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:6px">
         <div style="position:relative;height:190px">
           <svg viewBox="0 0 640 190" preserveAspectRatio="none" width="100%" height="190" style="display:block" role="img" aria-label="Filament extruded per day">
-            <defs><linearGradient id="ag" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF7A2F" stop-opacity=".5"/><stop offset="1" stop-color="#FF7A2F" stop-opacity="0"/></linearGradient></defs>
-            <g stroke="var(--line)" stroke-width="1" vector-effect="non-scaling-stroke"><line x1="0" y1="0" x2="640" y2="0"/><line x1="0" y1="63" x2="640" y2="63"/><line x1="0" y1="127" x2="640" y2="127"/><line x1="0" y1="189" x2="640" y2="189"/></g>
-            <polygon points="${area}" fill="url(#ag)"/>
-            <polyline points="${line}" fill="none" stroke="#FF7A2F" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+            <defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF7A2F" stop-opacity=".42"/><stop offset=".7" stop-color="#FF7A2F" stop-opacity=".07"/><stop offset="1" stop-color="#FF7A2F" stop-opacity="0"/></linearGradient><linearGradient id="${lg}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFB070"/><stop offset="1" stop-color="#FF5A12"/></linearGradient></defs>
+            <g stroke="var(--line)" stroke-width="1" stroke-dasharray="3 5" vector-effect="non-scaling-stroke"><line x1="0" y1="0" x2="640" y2="0"/><line x1="0" y1="63" x2="640" y2="63"/><line x1="0" y1="127" x2="640" y2="127"/></g>
+            <line x1="0" y1="189" x2="640" y2="189" stroke="var(--line)" stroke-width="1" vector-effect="non-scaling-stroke"/>
+            <path d="${line}L${pts[n - 1] ? pts[n - 1][0] : 0} 190L0 190Z" fill="url(#${id})"/>
+            ${peak > 0 ? `<line x1="0" y1="${Y(avg).toFixed(1)}" x2="640" y2="${Y(avg).toFixed(1)}" stroke="var(--cyan)" stroke-width="1.4" stroke-dasharray="6 5" vector-effect="non-scaling-stroke"/>` : ""}
+            <path d="${line}" fill="none" stroke="url(#${lg})" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" style="filter:drop-shadow(0 3px 5px rgba(255,106,26,.45))"/>
           </svg>
-          <div style="position:absolute;right:0;bottom:${lastY}px;width:12px;height:12px;margin:0 -6px -6px 0;border-radius:6px;background:var(--acc);box-shadow:0 0 0 5px rgba(255,122,47,.25)"></div>
-          ${peak > 0 ? `<div class="mono" style="position:absolute;left:${Math.min(Math.max(peakX, 8), 92)}%;top:6px;transform:translateX(-50%);white-space:nowrap;padding:3px 8px;border-radius:8px;background:var(--card2);border:1px solid var(--line);font-size:11px">${Math.round(peak)} g · ${fd(dates[peakI])}</div>` : ""}
+          ${peak > 0 ? `<div class="mono" style="position:absolute;left:${peakX}%;top:${Math.max(0, peakY - 44).toFixed(0)}px;transform:translateX(${peakX > 78 ? "-88%" : "-50%"});white-space:nowrap;padding:5px 10px;border-radius:8px;background:var(--text);color:var(--card);font-size:11px;z-index:2">${Math.round(peak)} g · ${fd(dates[peakI])}</div>
+          <i style="position:absolute;left:${peakX}%;top:${peakY.toFixed(0)}px;bottom:0;border-left:1px dashed var(--mut);opacity:.7"></i>
+          <i style="position:absolute;left:${peakX}%;top:${peakY.toFixed(0)}px;width:11px;height:11px;margin:-5.5px 0 0 -5.5px;border-radius:50%;background:var(--card);border:3px solid #FF5A12"></i>
+          <span class="mono" style="position:absolute;left:6px;top:${Math.max(0, Y(avg) - 18).toFixed(0)}px;font-size:10px;color:var(--cyant)">average ${Math.round(avg)} g/day</span>` : ""}
+          <div style="position:absolute;right:0;bottom:${lastY}px;width:22px;height:22px;margin:0 -11px -11px 0;border-radius:50%;background:rgba(255,122,47,.2)"></div>
+          <div style="position:absolute;right:0;bottom:${lastY}px;width:10px;height:10px;margin:0 -5px -5px 0;border-radius:50%;background:var(--card);border:3px solid #FF5A12"></div>
         </div>
         <div class="mono muted" style="display:flex;justify-content:space-between;font-size:11px"><span>${fd(d0)}</span><span>${fd(dm)}</span><span>${fd(d1)}</span></div>
       </div></div>`;
@@ -134,65 +174,177 @@ const U = (() => {
 
   function donut(mats) {
     const total = mats.reduce((a, m) => a + m.grams, 0);
-    const C = 2 * Math.PI * 56;
-    let acc = 0;
+    const cx = 80, cy = 80, r = 56, gap = mats.length > 1 ? 7 : 0;
+    let a = -90;
     const segs = mats.map((m) => {
-      const len = total ? (m.grams / total) * C : 0;
-      const s = `<circle cx="75" cy="75" r="56" fill="none" stroke="${matColor(m.name)}" stroke-width="20" stroke-dasharray="${Math.max(len - (mats.length > 1 ? 3 : 0), 0).toFixed(1)} ${C.toFixed(1)}" stroke-dashoffset="${(-acc).toFixed(1)}"/>`;
-      acc += len;
-      return s;
+      const span = total ? (360 * m.grams) / total : 0;
+      const sweep = Math.max(span - gap, 0.5);
+      const col = matColor(m.name);
+      const path = span >= 359.9 ? `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${col}" stroke-width="18"/>` : `<path d="${arcPath(cx, cy, r, a + gap / 2, a + gap / 2 + sweep)}" fill="none" stroke="${col}" stroke-width="18" stroke-linecap="round"/>`;
+      a += span;
+      return path;
     }).join("");
     const label = total >= 1000 ? [(total / 1000).toFixed(2), "kg total"] : [Math.round(total), "g total"];
-    return `<div style="position:relative;width:150px;height:150px;flex:0 0 150px">
-      <svg width="150" height="150" viewBox="0 0 150 150" role="img" aria-label="Filament by material"><circle cx="75" cy="75" r="56" fill="none" stroke="var(--line)" stroke-width="20"/><g transform="rotate(-90 75 75)">${segs}</g></svg>
-      <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center"><div class="mono" style="font-size:22px;font-weight:500">${label[0]}</div><div class="muted" style="font-size:11px">${label[1]}</div></div></div>`;
+    return `<div style="position:relative;width:160px;height:160px;flex:0 0 160px">
+      <svg width="160" height="160" viewBox="0 0 160 160" role="img" aria-label="Filament by material"><circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="var(--line)" stroke-width="18"/><g style="filter:drop-shadow(0 4px 6px rgba(0,0,0,.14))">${segs}</g><circle cx="${cx}" cy="${cy}" r="39" fill="var(--card2)" opacity=".7"/></svg>
+      <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center"><div class="mono" style="font-size:24px;font-weight:500">${label[0]}</div><div class="muted" style="font-size:11px">${label[1]}</div></div></div>`;
   }
 
-  function gauge(display, frac, color, label, sub, iconName) {
-    const dash = (Math.min(Math.max(frac, 0), 1) * 226.2).toFixed(1);
-    return `<div class="gauge"><div class="g">
-      <svg width="112" height="112" viewBox="0 0 120 120" role="img" aria-label="${esc(label)} ${esc(display)}" style="display:block"><circle cx="60" cy="60" r="48" fill="none" stroke="var(--line)" stroke-width="10" stroke-linecap="round" stroke-dasharray="226.2 301.6" transform="rotate(135 60 60)"/><circle cx="60" cy="60" r="48" fill="none" stroke="${color}" stroke-width="10" stroke-linecap="round" stroke-dasharray="${dash} 301.6" transform="rotate(135 60 60)"/></svg>
-      <div class="gv mono">${esc(display)}</div></div>
-      <div style="display:flex;align-items:center;gap:6px;font-weight:600"><span style="display:inline-flex;color:${color}">${icon(iconName, 16, 2)}</span>${esc(label)}</div>
-      <div class="mono muted" style="font-size:12px">${esc(sub)}</div></div>`;
+  // o: { display, unit, frac 0..1, ramp, label, icon, iconColor, pill, tone, target 0..1|null, off, sub }
+  function gauge(o) {
+    const cx = 90, cy = 86, r = 62, s = 135, e = 405;
+    const frac = clamp01(o.frac), ramp = RAMPS[o.ramp] || RAMPS.heat, off = !!o.off;
+    const face = uid("gf");
+    let g = `<defs><radialGradient id="${face}" cx="50%" cy="40%" r="65%"><stop offset="0" stop-color="var(--card)"/><stop offset="1" stop-color="var(--card2)"/></radialGradient></defs>
+      <circle cx="${cx}" cy="${cy}" r="49" fill="url(#${face})" stroke="var(--line)" stroke-width="1"/><circle cx="${cx}" cy="${cy}" r="43" fill="none" stroke="var(--line)" stroke-width="1" stroke-dasharray="1.5 4" opacity=".8"/>`;
+    const N = 40;
+    for (let i = 0; i <= N; i++) {
+      const t = i / N, ang = s + (e - s) * t, major = i % 5 === 0;
+      const [x0, y0] = polar(cx, cy, major ? 73 : 75, ang), [x1, y1] = polar(cx, cy, 80, ang);
+      const lit = t <= frac && !off;
+      g += `<line x1="${x0.toFixed(1)}" y1="${y0.toFixed(1)}" x2="${x1.toFixed(1)}" y2="${y1.toFixed(1)}" stroke="${lit ? rampAt(ramp, t) : "var(--line)"}" stroke-width="${major ? 2.2 : 1.4}" stroke-linecap="round" opacity="${major ? 1 : 0.75}"/>`;
+    }
+    g += `<path d="${arcPath(cx, cy, r, s, e)}" fill="none" stroke="var(--line)" stroke-width="12" stroke-linecap="round"/>`;
+    if (frac > 0.004 && !off) {
+      const aEnd = s + (e - s) * frac, segs = Math.max(2, Math.round(54 * frac));
+      let paths = "";
+      for (let i = 0; i < segs; i++) {
+        const a0 = s + ((aEnd - s) * i) / segs, a1 = Math.min(s + ((aEnd - s) * (i + 1)) / segs + 0.6, aEnd);
+        paths += `<path d="${arcPath(cx, cy, r, a0, a1)}" fill="none" stroke="${rampAt(ramp, (a0 - s) / (e - s))}" stroke-width="12"/>`;
+      }
+      const c0 = rampAt(ramp, 0), c1 = rampAt(ramp, frac), [x0, y0] = polar(cx, cy, r, s), [x1, y1] = polar(cx, cy, r, aEnd);
+      paths += `<circle cx="${x0.toFixed(1)}" cy="${y0.toFixed(1)}" r="6" fill="${c0}"/><circle cx="${x1.toFixed(1)}" cy="${y1.toFixed(1)}" r="6" fill="${c1}"/>`;
+      g += `<g style="filter:drop-shadow(0 0 5px ${c1}99)">${paths}</g><path d="${arcPath(cx, cy, r - 3.5, s + 2, Math.max(s + 2.5, aEnd - 2))}" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="2" stroke-linecap="round"/><circle cx="${x1.toFixed(1)}" cy="${y1.toFixed(1)}" r="9" fill="var(--card)" stroke="${c1}" stroke-width="4"/>`;
+    }
+    if (o.target != null) {
+      const ta = s + (e - s) * clamp01(o.target), [ix, iy] = polar(cx, cy, r - 12, ta), [ox, oy] = polar(cx, cy, r + 12, ta);
+      g += `<line x1="${ix.toFixed(1)}" y1="${iy.toFixed(1)}" x2="${ox.toFixed(1)}" y2="${oy.toFixed(1)}" stroke="var(--text)" stroke-width="3" stroke-linecap="round"/><circle cx="${ox.toFixed(1)}" cy="${oy.toFixed(1)}" r="3.2" fill="var(--text)"/>`;
+    }
+    return `<div class="gauge"><div class="g"><svg viewBox="0 0 180 168" width="100%" role="img" aria-label="${esc(o.label)} ${esc(o.display)}${esc(o.unit || "")}, ${esc(o.pill || "")}" style="display:block">${g}</svg>
+      <div class="gc"><div class="gv mono${off ? " off" : ""}">${esc(o.display)}<span class="gu">${esc(o.unit || "")}</span></div><div class="gs">${esc(o.sub || "")}</div></div></div>
+      <div class="gl"><span style="display:inline-flex;color:${o.iconColor || "var(--acc)"}">${icon(o.icon, 16, 2)}</span>${esc(o.label)}</div>
+      ${o.pill ? `<span class="gpill ${o.tone || "cool"}">${esc(o.pill)}</span>` : ""}</div>`;
   }
 
-  function ring(pct) {
-    const dash = (Math.min(Math.max(pct, 0), 100) / 100) * 301.6;
-    return `<div style="position:relative;width:116px;height:116px;flex:0 0 116px">
-      <svg width="116" height="116" viewBox="0 0 116 116" role="img" aria-label="${Math.round(pct)} percent complete"><defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFB070"/><stop offset="1" stop-color="#FF6A1A"/></linearGradient></defs><circle cx="58" cy="58" r="48" fill="none" stroke="var(--line)" stroke-width="10"/><circle cx="58" cy="58" r="48" fill="none" stroke="url(#rg)" stroke-width="10" stroke-linecap="round" stroke-dasharray="${dash.toFixed(1)} 301.6" transform="rotate(-90 58 58)"/></svg>
-      <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center"><div class="mono" style="font-size:26px;font-weight:500">${Math.round(pct)}%</div><div class="muted" style="font-size:11px">done</div></div></div>`;
+  function ring(pct, sub, size = 150) {
+    pct = Math.min(Math.max(pct || 0, 0), 100);
+    const cx = size / 2, cy = size / 2, r = size / 2 - 22, s = -90, aEnd = s + (360 * pct) / 100;
+    let g = "";
+    for (let i = 0; i < 36; i++) {
+      const ang = s + (360 * i) / 36, major = i % 3 === 0;
+      const [x0, y0] = polar(cx, cy, major ? r + 14 : r + 15, ang), [x1, y1] = polar(cx, cy, r + 19, ang);
+      g += `<line x1="${x0.toFixed(1)}" y1="${y0.toFixed(1)}" x2="${x1.toFixed(1)}" y2="${y1.toFixed(1)}" stroke="${i / 36 < pct / 100 ? rampAt(RAMPS.orange, i / 36) : "var(--line)"}" stroke-width="${major ? 2.2 : 1.4}" stroke-linecap="round"/>`;
+    }
+    g += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="var(--line)" stroke-width="14"/>`;
+    const segs = Math.round((60 * pct) / 100);
+    if (segs > 0) {
+      let paths = "";
+      for (let i = 0; i < segs; i++) {
+        const a0 = s + ((aEnd - s) * i) / segs, a1 = Math.min(s + ((aEnd - s) * (i + 1)) / segs + 0.6, aEnd);
+        paths += `<path d="${arcPath(cx, cy, r, a0, a1)}" fill="none" stroke="${rampAt(RAMPS.orange, ((a0 - s) / 360 / (pct / 100)) * 0.9)}" stroke-width="14"/>`;
+      }
+      const [x0, y0] = polar(cx, cy, r, s), [x1, y1] = polar(cx, cy, r, aEnd);
+      paths += `<circle cx="${x0.toFixed(1)}" cy="${y0.toFixed(1)}" r="7" fill="${RAMPS.orange[0]}"/><circle cx="${x1.toFixed(1)}" cy="${y1.toFixed(1)}" r="7" fill="${RAMPS.orange[2]}"/>`;
+      g += `<g style="filter:drop-shadow(0 0 6px #FF6A1A88)">${paths}</g><circle cx="${x1.toFixed(1)}" cy="${y1.toFixed(1)}" r="10.5" fill="var(--card)" stroke="#FF6A1A" stroke-width="4.5"/>`;
+    }
+    return `<div style="position:relative;width:${size}px;height:${size}px;flex:0 0 ${size}px">
+      <svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" role="img" aria-label="${Math.round(pct)} percent complete">${g}</svg>
+      <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center"><div class="mono" style="font-size:${Math.round(size * 0.21)}px;font-weight:500;line-height:1">${Math.round(pct)}<span style="font-size:${Math.round(size * 0.095)}px;color:var(--mut)">%</span></div><div class="muted" style="font-size:11px;margin-top:4px;text-align:center;line-height:1.35">done${sub ? `<br>${esc(sub)}` : ""}</div></div></div>`;
   }
 
+  const HEAT_COLORS = ["var(--heat0)", "#FFD9BD", "#FFB27D", "#FF7F36", "#E8470C"];
   function heatmap(cells) {
     const dows = ["M", "T", "W", "T", "F", "S", "S"].map((d) => `<div class="muted" style="text-align:center;font-size:11px">${d}</div>`).join("");
-    const body = cells.map((c) => {
-      if (c.future) return `<i style="background:transparent;border:1px dashed var(--line)" title="${c.date}"></i>`;
-      const h = c.hours;
-      const op = h <= 0 ? 1 : h <= 1 ? 0.3 : h <= 3 ? 0.6 : 1;
-      return `<i style="background:${h <= 0 ? "var(--heat0)" : "var(--acc)"};opacity:${op}" title="${c.date}: ${h.toFixed(1)} h"></i>`;
+    let todayI = -1;
+    cells.forEach((c, i) => { if (!c.future) todayI = i; });
+    const body = cells.map((c, i) => {
+      if (c.future) return `<i style="background:transparent;border:1.5px dashed var(--line)" title="${c.date}"></i>`;
+      const h = c.hours, lvl = h <= 0 ? 0 : h <= 1 ? 1 : h <= 3 ? 2 : h <= 6 ? 3 : 4;
+      const extra = i === todayI ? "box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--text);" : lvl === 4 ? "box-shadow:0 3px 8px rgba(232,71,12,.35);" : "";
+      return `<i style="background:${HEAT_COLORS[lvl]};${extra}" title="${c.date}: ${h.toFixed(1)} h"></i>`;
     }).join("");
     return `<div class="heat" role="img" aria-label="Print hours per day">${dows}${body}</div>
-      <div class="muted" style="display:flex;align-items:center;gap:6px;font-size:11px;margin-top:12px">Less<i style="width:14px;height:14px;border-radius:4px;background:var(--heat0)"></i><i style="width:14px;height:14px;border-radius:4px;background:var(--acc);opacity:.3"></i><i style="width:14px;height:14px;border-radius:4px;background:var(--acc);opacity:.6"></i><i style="width:14px;height:14px;border-radius:4px;background:var(--acc)"></i>More</div>`;
+      <div class="muted" style="display:flex;align-items:center;gap:8px;font-size:11px;margin-top:14px">Less<span style="width:110px;height:10px;border-radius:5px;background:linear-gradient(90deg,var(--heat0),#FFD9BD,#FFB27D,#FF7F36,#E8470C)"></span>More<span style="margin-left:auto;display:flex;align-items:center;gap:6px"><i style="width:12px;height:12px;border-radius:4px;background:var(--heat0);box-shadow:0 0 0 2px var(--card),0 0 0 3.5px var(--text)"></i>today</span></div>`;
   }
 
+  // temperature curves with target lines and a hover read-out
+  const TC = {};
   function tempChart(samples) {
     if (samples.length < 2) return "";
+    const W = 640, H = 240, L = 40, R = 10, T = 14, B = 28;
     const tmax = samples[samples.length - 1].t || 1;
-    const top = niceMax(Math.max(...samples.map((s) => Math.max(s.nozzle || 0, s.bed || 0, s.chamber || 0)), 50));
-    const X = (t) => 40 + (t / tmax) * 590, Y = (v) => 170 - (v / top) * 150;
-    const series = (key) => samples.filter((s) => s[key] != null).map((s) => `${X(s.t).toFixed(1)},${Y(s[key]).toFixed(1)}`);
-    const mk = (key, color, fill) => {
-      const pts = series(key);
-      if (pts.length < 2) return "";
-      const last = pts[pts.length - 1].split(",");
-      const first = pts[0].split(",");
-      return `${fill ? `<polygon points="${pts.join(" ")} ${last[0]},170 ${first[0]},170" fill="${color}" fill-opacity=".14"/>` : ""}<polyline points="${pts.join(" ")}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round"/><circle cx="${last[0]}" cy="${last[1]}" r="5" fill="${color}"/>`;
-    };
-    const grid = [0, 1 / 3, 2 / 3, 1].map((f) => `<line x1="40" y1="${Y(top * f).toFixed(1)}" x2="630" y2="${Y(top * f).toFixed(1)}" stroke="var(--line)"/><text x="34" y="${(Y(top * f) + 4).toFixed(1)}" text-anchor="end" fill="var(--mut)" font-size="10" font-family="monospace">${Math.round(top * f)}°</text>`).join("");
+    const top = niceMax(Math.max(...samples.map((s) => Math.max(s.nozzle || 0, s.bed || 0, s.chamber || 0, s.nozzle_target || 0, s.bed_target || 0)), 50));
+    const X = (t) => L + (t / tmax) * (W - L - R), Y = (v) => T + (H - T - B) * (1 - v / top);
     const tl = (t) => { const m = Math.round(t / 60); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`; };
-    const xs = [0, 1 / 3, 2 / 3, 1].map((f, i) => `<text x="${(40 + f * 590 - (i === 3 ? 4 : 0)).toFixed(1)}" y="196" text-anchor="${i === 0 ? "start" : i === 3 ? "end" : "middle"}" fill="var(--mut)" font-size="10" font-family="monospace">${tl(tmax * f)}</text>`).join("");
-    return `<svg viewBox="0 0 640 205" width="100%" role="img" aria-label="Temperatures during the print" style="display:block">${grid}${xs}${mk("nozzle", "#FF7A2F", true)}${mk("bed", "#12B5A2", true)}${mk("chamber", "#6B7FF0", false)}</svg>`;
+    const grid = [0, 1 / 3, 2 / 3, 1].map((f) => `<line x1="${L}" y1="${Y(top * f).toFixed(1)}" x2="${W - R}" y2="${Y(top * f).toFixed(1)}" stroke="var(--line)" stroke-dasharray="3 5"/><text x="${L - 8}" y="${(Y(top * f) + 4).toFixed(1)}" text-anchor="end" fill="var(--mut)" font-size="10" font-family="monospace">${Math.round(top * f)}°</text>`).join("");
+    const xs = [0, 1 / 3, 2 / 3, 1].map((f, i) => `<text x="${(X(tmax * f) - (i === 3 ? 4 : 0)).toFixed(1)}" y="${H - 8}" text-anchor="${i === 0 ? "start" : i === 3 ? "end" : "middle"}" fill="var(--mut)" font-size="10" font-family="monospace">${tl(tmax * f)}</text>`).join("");
+    const lastTarget = (key) => { const v = samples.map((s) => s[key]).filter((x) => x > 0); return v.length ? v[v.length - 1] : 0; };
+    const mk = (key, color, tkey) => {
+      const P = samples.filter((s) => s[key] != null).map((s) => [X(s.t), Y(s[key])]);
+      if (P.length < 2) return "";
+      const id = uid("tc"), d = smoothPath(P), tgt = tkey ? lastTarget(tkey) : 0;
+      return `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${color}" stop-opacity=".25"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></linearGradient></defs><path d="${d}L${P[P.length - 1][0].toFixed(1)} ${Y(0).toFixed(1)}L${P[0][0].toFixed(1)} ${Y(0).toFixed(1)}Z" fill="url(#${id})"/>${tgt ? `<line x1="${L}" x2="${W - R}" y1="${Y(tgt).toFixed(1)}" y2="${Y(tgt).toFixed(1)}" stroke="${color}" stroke-width="1.2" stroke-dasharray="2 5" opacity=".8"/>` : ""}<path d="${d}" fill="none" stroke="${color}" stroke-width="2.6" stroke-linecap="round" style="filter:drop-shadow(0 2px 4px ${color}66)"/><circle cx="${P[P.length - 1][0].toFixed(1)}" cy="${P[P.length - 1][1].toFixed(1)}" r="4.5" fill="var(--card)" stroke="${color}" stroke-width="2.6"/>`;
+    };
+    // when the nozzle first reached its target
+    let reached = "";
+    const hot = samples.find((s) => s.nozzle_target > 0 && s.nozzle != null && s.nozzle >= s.nozzle_target - 2);
+    if (hot) {
+      const rx = X(hot.t), ry = Y(hot.nozzle), bx = Math.min(rx + 10, W - R - 132);
+      reached = `<circle cx="${rx.toFixed(1)}" cy="${ry.toFixed(1)}" r="5" fill="var(--card)" stroke="#FF7A2F" stroke-width="2.6"/><g transform="translate(${bx.toFixed(1)},${Math.max(2, ry - 32).toFixed(1)})"><rect width="128" height="22" rx="7" fill="var(--card2)" stroke="var(--line)"/><text x="64" y="15" text-anchor="middle" font-size="10" font-family="monospace" fill="var(--text)">target reached ${tl(hot.t)}</text></g>`;
+    }
+    const id = uid("tcx");
+    TC[id] = { samples, W, H, L, R, T, B, tmax, top, tl };
+    return `<div class="tc" data-tc="${id}" style="position:relative;touch-action:pan-y"><svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Temperatures during the print" style="display:block">${grid}${xs}${mk("nozzle", "#FF7A2F", "nozzle_target")}${mk("bed", "#12B5A2", "bed_target")}${mk("chamber", "#6B7FF0", null)}${reached}
+      <g class="tcx" style="display:none"><line y1="${T}" y2="${H - B}" stroke="var(--mut)" stroke-dasharray="3 4"/><circle class="tcd0" r="4.5" fill="var(--card)" stroke="#FF7A2F" stroke-width="2.6"/><circle class="tcd1" r="4.5" fill="var(--card)" stroke="#12B5A2" stroke-width="2.6"/><circle class="tcd2" r="4.5" fill="var(--card)" stroke="#6B7FF0" stroke-width="2.6"/></g></svg><div class="tctip" hidden></div></div>`;
+  }
+  let tcActive = null;
+  const tcHide = () => { if (tcActive) { const x = tcActive.querySelector(".tcx"), t = tcActive.querySelector(".tctip"); if (x) x.style.display = "none"; if (t) t.hidden = true; tcActive = null; } };
+  document.addEventListener("pointermove", (ev) => {
+    const el = ev.target.closest && ev.target.closest("[data-tc]");
+    if (!el) return tcHide();
+    const c = TC[el.dataset.tc];
+    if (!c) return;
+    if (tcActive && tcActive !== el) tcHide();
+    const svg = el.querySelector("svg"), box = svg.getBoundingClientRect();
+    const xv = ((ev.clientX - box.left) / box.width) * c.W;
+    if (xv < c.L || xv > c.W - c.R) return tcHide();
+    const t = ((xv - c.L) / (c.W - c.L - c.R)) * c.tmax;
+    let best = c.samples[0];
+    for (const s of c.samples) if (Math.abs(s.t - t) < Math.abs(best.t - t)) best = s;
+    const bx = c.L + (best.t / c.tmax) * (c.W - c.L - c.R), Y = (v) => c.T + (c.H - c.T - c.B) * (1 - v / c.top);
+    const cross = el.querySelector(".tcx");
+    cross.style.display = "";
+    const ln = cross.querySelector("line");
+    ln.setAttribute("x1", bx); ln.setAttribute("x2", bx);
+    ["nozzle", "bed", "chamber"].forEach((k, i) => {
+      const dot = cross.querySelector(`.tcd${i}`);
+      if (best[k] == null) { dot.style.display = "none"; } else { dot.style.display = ""; dot.setAttribute("cx", bx); dot.setAttribute("cy", Y(best[k])); }
+    });
+    const tip = el.querySelector(".tctip");
+    const f = (v) => (v == null ? "–" : `${Math.round(v)}°`);
+    tip.innerHTML = `<div style="opacity:.7">${c.tl(best.t)}</div><div style="color:#FFB070">nozzle ${f(best.nozzle)}</div><div style="color:#43D9C5">bed ${f(best.bed)}</div>${best.chamber != null ? `<div style="color:#8AA4FF">chamber ${f(best.chamber)}</div>` : ""}`;
+    tip.hidden = false;
+    const px = ((bx / c.W) * box.width);
+    tip.style.left = `${px > box.width * 0.6 ? px - tip.offsetWidth - 12 : px + 12}px`;
+    tip.style.top = "18px";
+    tcActive = el;
+  });
+  document.documentElement.addEventListener("mouseleave", tcHide);
+
+  // vertical bars, one per layer range
+  function columns(ranges) {
+    const val = (r) => r.grams != null ? r.grams : r.mm;
+    const mx = Math.max(...ranges.map(val), 1);
+    const fmt = (r) => (r.grams != null ? `${num(r.grams)} g` : `${num(r.mm / 1000, 2)} m`);
+    return `<div class="cols" role="img" aria-label="Filament per layer range">${ranges.map((r) => `<div class="col"><span class="mono" style="font-size:12px">${fmt(r)}</span><i style="height:${Math.max(6, (val(r) / mx) * 170).toFixed(0)}px"></i><span class="mono muted" style="font-size:10px">${esc(String(r.label).replace(/^Layers\s*/i, ""))}</span></div>`).join("")}</div><div class="muted" style="font-size:12px;text-align:center">layer ranges</div>`;
+  }
+
+  // a fan as a small ring with a propeller in the middle
+  function fanRing(p, name, right) {
+    const cx = 32, cy = 32, r = 25, on = p > 0, col = on ? "#12B5A2" : "var(--mut)";
+    const blades = [0, 120, 240].map((a) => `<ellipse cx="12" cy="6.6" rx="2.7" ry="4.6" transform="rotate(${a} 12 12)"/>`).join("");
+    const arcEl = on ? `<path d="${arcPath(cx, cy, r, -90, p >= 100 ? 269.9 : -90 + (360 * p) / 100)}" fill="none" stroke="#12B5A2" stroke-width="6" stroke-linecap="round" style="filter:drop-shadow(0 0 3px #12B5A299)"/>` : "";
+    return `<div style="display:flex;align-items:center;gap:12px;min-width:0"><div style="position:relative;width:64px;height:64px;flex:0 0 64px"><svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true"><circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="var(--line)" stroke-width="6"/>${arcEl}</svg><div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:${col}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true">${blades}<circle cx="12" cy="12" r="1.6" fill="currentColor"/></svg></div></div><div style="min-width:0"><div style="font-weight:600;overflow-wrap:anywhere">${esc(name)}</div><div class="mono muted" style="font-size:12px">${right}</div></div></div>`;
   }
 
   function meshColor(t) {
@@ -231,5 +383,5 @@ const U = (() => {
     return esc(s).replace(/^(\s*)&quot;([^&]+?)&quot;:/gm, '$1<span class="k">$2</span>:');
   }
 
-  return { esc, icon, ib, h2, num, dur, hhmm, day, when, grams, mb, theme, thumbUrl, matColor, chip, spark, areaChart, donut, gauge, ring, heatmap, tempChart, meshMap, meshLegend, bedMap, prettyJson };
+  return { esc, icon, ib, h2, num, dur, hhmm, day, when, grams, mb, theme, thumbUrl, matColor, chip, spark, areaChart, donut, gauge, ring, heatmap, tempChart, columns, fanRing, meshMap, meshLegend, bedMap, prettyJson };
 })();

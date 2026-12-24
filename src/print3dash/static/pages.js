@@ -45,7 +45,7 @@
     } else if (printing && lv.job) {
       const j = lv.job, pct = (lv.progress || 0) * 100;
       info = `<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span class="chip printing">${lv.state === "paused" ? "⏸️ Paused" : "🔥 Printing"}</span><span class="muted" style="font-size:12px">${[j.started ? `started ${hhmm(j.started)}` : "", j.material || ""].filter(Boolean).map(esc).join(" · ")}</span></div>
-        <div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap">${U.ring(pct)}
+        <div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap">${U.ring(pct, j.remaining != null ? `${dur(j.remaining)} left` : "")}
           <div style="min-width:0;flex:1 1 200px"><div style="font-family:'Bricolage Grotesque',system-ui,sans-serif;font-size:28px;font-weight:600;line-height:1.1;overflow-wrap:anywhere">${esc(cleanName(lv.filename))}</div>
           <div class="mono muted" style="font-size:12px;margin-top:6px;overflow-wrap:anywhere">${esc(lv.filename)}${j.layer_height ? ` · ${j.layer_height.toFixed(2)} mm` : ""}</div></div></div>
         <div class="grid-auto">
@@ -65,11 +65,25 @@
     const n = lv.nozzle || {}, b = lv.bed || {}, c = lv.chamber || {};
     const t = (v) => (v == null ? "–" : `${Math.round(v)}°`);
     const sub = (x, off = "off") => (x && x.target > 0 ? `target ${Math.round(x.target)}°` : off);
+    // a heater: heating up, at its target, cooling down or off
+    const heater = (name, x, max, iconName, iconColor, ramp) => {
+      const temp = x.temp, target = x.target || 0, hotNow = temp != null && temp >= 50;
+      let pill, tone;
+      if (target > 0) { pill = temp < target - 3 ? `Heating to ${Math.round(target)}°` : "At target"; tone = temp < target - 3 ? "run" : "good"; }
+      else if (hotNow) { pill = "Cooling down"; tone = "cool"; }
+      else { pill = "Off"; tone = "cool"; }
+      return U.gauge({ display: temp == null ? "–" : Math.round(temp), unit: "°C", frac: (temp || 0) / max, ramp, label: name, icon: iconName, iconColor, pill, tone, target: target > 0 ? target / max : null, off: target <= 0 && !hotNow, sub: target > 0 ? `target ${Math.round(target)}°` : "off" });
+    };
+    const chamberHot = c.temp != null && c.temp >= 30;
+    const chamber = c.target > 0 ? heater("Chamber", c, 65, "box", "var(--cyan)", "cool")
+      : U.gauge({ display: c.temp == null ? "–" : Math.round(c.temp), unit: "°C", frac: (c.temp || 0) / 65, ramp: "cool", label: "Chamber", icon: "box", iconColor: "var(--cyan)", pill: chamberHot ? "Passive heat" : "Passive", tone: chamberHot ? "cyan" : "cool", off: !chamberHot, sub: "passive" });
+    const sf = lv.speed_factor;
+    const speed = U.gauge({ display: sf != null ? Math.round(sf * 100) : "–", unit: "%", frac: (sf || 0) / 2, ramp: "speed", label: "Speed", icon: "gauge", iconColor: "var(--blue)", pill: lv.speed_mms != null ? `${lv.speed_mms} mm/s` : "", tone: "blue", target: 0.5, sub: "of 100% set" });
     $("#live-gauges").innerHTML = lv.connected ? [
-      U.gauge(t(n.temp), (n.temp || 0) / 300, "var(--acc)", "Nozzle", sub(n), "flame"),
-      U.gauge(t(b.temp), (b.temp || 0) / 120, "var(--acc)", "Bed", sub(b), "plate"),
-      U.gauge(t(c.temp), (c.temp || 0) / 65, "var(--cyan)", "Chamber", c.target > 0 ? `target ${Math.round(c.target)}°` : "passive", "box"),
-      U.gauge(lv.speed_factor != null ? `${Math.round(lv.speed_factor * 100)}%` : "–", (lv.speed_factor || 0) / 2, "var(--cyan)", "Speed", lv.speed_mms != null ? `${lv.speed_mms} mm/s` : "", "gauge"),
+      heater("Nozzle", n, 300, "flame", "var(--acc)", "heat"),
+      heater("Bed", b, 120, "plate", "var(--acc)", "heat"),
+      chamber,
+      speed,
     ].join("") : "";
   }
 
@@ -118,9 +132,10 @@
       { l: "Print time", v: Math.round(k.hours), u: "h", d: k.avg_hours ? `avg ${dur(k.avg_hours * 3600)} per print` : "no prints yet", c: "var(--mut)", i: "clock", s: U.spark(sr.hours, "var(--pink)") },
     ].map((x) => `<div class="card kpi"><span class="ib">${icon(x.i)}</span><div class="muted" style="font-size:13px">${x.l}</div><div style="display:flex;align-items:baseline;gap:6px"><span class="mono" style="font-size:32px;font-weight:500">${x.v}</span><span class="muted" style="font-size:16px">${x.u}</span></div><div style="font-size:12px;font-weight:500;color:${x.c}">${esc(x.d)}</div>${x.s}</div>`).join("");
 
-    const legend = o.materials.map((m) => `<div style="display:flex;align-items:center;gap:8px"><span class="tag-dot" style="background:${matColor(m.name)}"></span><span style="flex:1">${esc(m.name)}</span><span class="mono muted" style="font-size:12px">${grams(m.grams)}</span></div>`).join("") || `<div class="muted">No filament used yet.</div>`;
+    const matTotal = o.materials.reduce((a, m) => a + m.grams, 0) || 1;
+    const legend = o.materials.map((m) => `<div style="display:flex;flex-direction:column;gap:4px"><div style="display:flex;align-items:center;gap:8px"><span class="tag-dot" style="background:${matColor(m.name)}"></span><span style="flex:1">${esc(m.name)}</span><span class="mono" style="font-size:12px">${grams(m.grams)}</span><span class="mono muted" style="font-size:11px;width:32px;text-align:right">${Math.round((m.grams / matTotal) * 100)}%</span></div><div class="bar" style="height:5px"><i style="width:${(m.grams / matTotal) * 100}%;background:linear-gradient(90deg,color-mix(in srgb,${matColor(m.name)} 55%,transparent),${matColor(m.name)})"></i></div></div>`).join("") || `<div class="muted">No filament used yet.</div>`;
     const heavy = o.heaviest.map((h) => `<div style="display:flex;flex-direction:column;gap:6px"><div class="between" style="flex-wrap:nowrap"><a href="#/p/${state.pid}/print/${esc(h.id)}" style="font-weight:600;color:inherit;text-decoration:none" class="ellipsis">${esc(h.name)}</a><span class="mono">${num(h.grams)} g</span></div>
-      <div style="position:relative;height:12px;border-radius:6px;background:var(--line)"><div style="width:${h.pct}%;height:100%;border-radius:6px;background:${h.group === "success" ? "var(--acc)" : "var(--bad)"}"></div>${h.est_grams ? `<div style="position:absolute;top:-3px;bottom:-3px;left:${h.est_pct}%;width:2px;background:var(--text)"></div>` : ""}</div>
+      <div style="position:relative;height:12px;border-radius:6px;background:var(--line);box-shadow:inset 0 1px 2px rgba(0,0,0,.12)"><div style="width:${h.pct}%;height:100%;border-radius:6px;background:${h.group === "success" ? "linear-gradient(90deg,#FFB070,#FF6A1A)" : "linear-gradient(90deg,#FF9A55,#E5383B)"};box-shadow:0 2px 8px ${h.group === "success" ? "rgba(255,106,26,.35)" : "rgba(229,56,59,.35)"}"></div>${h.est_grams ? `<div class="diamond" style="left:${h.est_pct}%"></div>` : ""}</div>
       <div class="mono muted" style="font-size:11px">${h.est_grams ? `slicer estimate ${num(h.est_grams)} g · ` : ""}${h.group !== "success" ? "⚠️ " : ""}${esc(h.note)}</div></div>`).join("") || `<div class="muted">Nothing finished yet.</div>`;
 
     body.innerHTML = `<section class="kpis">${kpis}</section>
@@ -130,7 +145,7 @@
           <div style="flex:1;display:flex;gap:18px;align-items:center;flex-wrap:wrap">${U.donut(o.materials)}<div style="display:flex;flex-direction:column;gap:9px;flex:1 1 120px;min-width:0">${legend}</div></div></div>
       </section>
       <section class="row">
-        <div class="card" style="flex:1 1 360px;display:flex;flex-direction:column;gap:14px"><div class="between">${h2("trophy", "Heaviest prints")}<span class="mono muted" style="font-size:12px">grams · bar = extruded</span></div>${heavy}<div class="muted" style="display:flex;align-items:center;gap:8px;font-size:12px"><span style="width:2px;height:14px;background:var(--text)"></span>Slicer estimate</div></div>
+        <div class="card" style="flex:1 1 360px;display:flex;flex-direction:column;gap:14px"><div class="between">${h2("trophy", "Heaviest prints")}<span class="mono muted" style="font-size:12px">grams · bar = extruded</span></div>${heavy}<div class="muted" style="display:flex;align-items:center;gap:8px;font-size:12px"><span class="diamond" style="position:static;display:inline-block;margin:0 3px 0 0"></span>Slicer estimate</div></div>
         <div class="card" style="flex:1 1 300px"><div class="between" style="margin-bottom:14px">${h2("cal", "Print activity", "b")}<span class="mono muted" style="font-size:12px">hours per day</span></div>${U.heatmap(o.heatmap)}</div>
       </section>
       <section class="card" id="recent"></section>`;
@@ -194,9 +209,8 @@
     let charts;
     if (rec) {
       const ranges = d.layer_ranges;
-      const top = Math.max(...ranges.map((r) => r.grams || r.mm), 1);
       charts = `<section class="row"><div class="card" style="flex:2 1 520px;display:flex;flex-direction:column;gap:12px"><div class="between">${h2("therm", "Temperatures during the print")}<span class="muted" style="font-size:12px;display:flex;gap:14px"><span><span style="color:var(--acc)">━</span> Nozzle</span><span><span style="color:var(--cyan)">━</span> Bed</span><span><span style="color:var(--blue)">━</span> Chamber</span></span></div>${U.tempChart(d.samples)}</div>
-        <div class="card" style="flex:1 1 300px;display:flex;flex-direction:column;gap:14px">${h2("layers", "Filament per layer range", "c")}${ranges.length ? ranges.map((r) => `<div style="display:flex;flex-direction:column;gap:6px"><div class="between" style="flex-wrap:nowrap"><span class="mono muted">${esc(r.label)}</span><span class="mono">${r.grams != null ? num(r.grams) + " g" : num(r.mm / 1000, 2) + " m"}</span></div><div class="bar" style="height:10px"><i style="width:${((r.grams || r.mm) / top) * 100}%"></i></div></div>`).join("") : `<div class="muted">Not enough layers recorded.</div>`}</div></section>`;
+        <div class="card" style="flex:1 1 300px;display:flex;flex-direction:column;gap:14px">${h2("layers", "Filament per layer range", "c")}${ranges.length ? U.columns(ranges) : `<div class="muted">Not enough layers recorded.</div>`}</div></section>`;
     } else if (p.group === "printing") {
       charts = `<section class="card empty">This print is still running. ${pr && pr.record ? "Temperature curves are being recorded." : "Recording is off, so only totals will be kept."}</section>`;
     } else {
@@ -228,10 +242,10 @@
       ${tile("🔌 Controller board", esc((mcu.chip || "").replace("xx", "").toUpperCase() || "–"), `fw ${esc(mcu.version || "–")} · ${mcu.freq ? Math.round(mcu.freq / 1e6) + " MHz" : ""}`)}
       ${tile("🖥️ Host load", num(host.load, 2), `${host.mem_free_kb ? Math.round(host.mem_free_kb / 1024) + " MB free" : ""} · Moonraker ${num(host.moonraker_cpu, 0)}% CPU`, (host.load || 0) < 3)}
       ${tile("🔗 Board link", `${mcu.retransmit ?? 0} retries`, `${mcu.invalid ?? 0} invalid · ${mcu.received ? (mcu.received / 1048576).toFixed(1) + " MB received" : ""}`, !mcu.invalid)}</section>`;
-    const fanRow = (name, p, right) => `<div style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center"><span style="font-weight:500;flex:1 1 170px">🌀 ${esc(name)}</span><div class="bar" style="flex:2 1 140px;height:10px"><i style="width:${p}%;${p ? "" : "background:transparent"}"></i></div><span class="mono muted" style="flex:0 0 130px;text-align:right;font-size:12px;white-space:nowrap">${right}</span></div>`;
+    const fanRow = (name, p, right) => U.fanRing(p, name, right);
     const fans = a.fans.map((f) => fanRow(f.name.replace(/_/g, " "), pct(f.speed), `${pct(f.speed)}% · ${f.rpm ? Math.round(f.rpm).toLocaleString() + " rpm" : f.rpm === 0 ? "0 rpm" : "no tach"}`)).join("")
       + a.pins.filter((x) => x.name === "polar_cooler").map((x) => fanRow("polar cooler", pct(x.value), x.value ? "on" : "off")).join("");
-    const heaters = a.heaters.map((h) => `<div style="display:flex;flex-direction:column;gap:6px"><div class="between" style="flex-wrap:nowrap"><span style="font-weight:500">${esc(h.name.replace(/_/g, " "))}</span><span class="mono">${num(h.temperature, 1)}°</span></div><div class="bar"><i style="width:${Math.min(100, ((h.temperature || 0) / (h.name === "extruder" ? 300 : h.name === "heater_bed" ? 120 : 65)) * 100)}%;background:${h.name === "chamber" ? "var(--cyan)" : "var(--acc)"}"></i></div><div class="mono muted" style="font-size:11px">${h.target > 0 ? `target ${num(h.target, 0)}°` : "target off"} · power ${pct(h.power)}%</div></div>`).join("")
+    const heaters = a.heaters.map((h) => `<div style="display:flex;flex-direction:column;gap:6px"><div class="between" style="flex-wrap:nowrap"><span style="font-weight:500">${esc(h.name.replace(/_/g, " "))}</span><span class="mono">${num(h.temperature, 1)}°</span></div><div style="position:relative"><div class="bar" style="height:12px"><i style="width:${Math.min(100, ((h.temperature || 0) / (h.name === "extruder" ? 300 : h.name === "heater_bed" ? 120 : 65)) * 100)}%;background:${h.name === "chamber" ? "linear-gradient(90deg,#12B5A288,#12B5A2)" : "linear-gradient(90deg,#FFB07088,#FF6A1A)"}"></i></div>${h.target > 0 ? `<div class="tmark" style="left:${Math.min(100, (h.target / (h.name === "extruder" ? 300 : h.name === "heater_bed" ? 120 : 65)) * 100)}%"></div>` : ""}</div><div class="mono muted" style="font-size:11px">${h.target > 0 ? `target ${num(h.target, 0)}°` : "target off"} · power ${pct(h.power)}%</div></div>`).join("")
       + a.temp_sensors.map((t) => `<div style="display:flex;flex-direction:column;gap:6px"><div class="between" style="flex-wrap:nowrap"><span style="font-weight:500">${esc(t.name.replace(/_/g, " "))}</span><span class="mono">${num(t.temperature, 1)}°</span></div><div class="bar"><i style="width:${Math.min(100, t.temperature)}%;background:var(--blue)"></i></div><div class="mono muted" style="font-size:11px">measured range ${num(t.min, 1)}° to ${num(t.max, 1)}°</div></div>`).join("");
     const fs = a.filament_sensors[0];
     const light = a.pins.find((x) => x.name === "caselight");
@@ -244,7 +258,7 @@
       ["Exclude objects", ["cancelled", `🧩 ${a.objects.list.length} object${a.objects.list.length === 1 ? "" : "s"}`], `${a.objects.excluded.length} excluded`],
     ].map(([n, [c, t], s]) => `<div class="tile" style="border:1px solid var(--line);display:flex;flex-direction:column;gap:6px;padding:14px"><div class="k">${n}</div><span class="chip ${c}" style="align-self:flex-start">${t}</span><div class="mono muted" style="font-size:11px">${esc(s)}</div></div>`).join("");
     return `${health}
-      <section class="row"><div class="card" style="flex:3 1 440px;display:flex;flex-direction:column;gap:14px;justify-content:space-between">${h2("fan", "Fans and cooling", "c")}${fans}</div>
+      <section class="row"><div class="card" style="flex:3 1 440px;display:flex;flex-direction:column;gap:18px">${h2("fan", "Fans and cooling", "c")}<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px">${fans}</div></div>
       <div class="card" style="flex:2 1 340px;display:flex;flex-direction:column;gap:14px">${h2("therm", "Heaters and temperatures")}${heaters}</div></section>
       <section class="card" style="display:flex;flex-direction:column;gap:14px">${h2("act", "Sensors and switches", "c")}<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px">${sens}</div></section>`;
   }
