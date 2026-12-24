@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "print3dash"
-version = "0.1.3"
+version = "0.1.4"
 description = "A local dashboard for Qidi (Klipper/Moonraker) 3D printers: prints, filament use and printer details."
 readme = "README.md"
 license = { file = "LICENSE" }
