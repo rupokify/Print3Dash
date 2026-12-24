@@ -1,6 +1,6 @@
 services:
   print3dash:
-    image: print3dash:latest        # build locally with `docker compose build`, or use your registry image
+    image: ghcr.io/rupokify/print3dash:latest   # or build it yourself: `docker compose build`
     build: .
     restart: unless-stopped
     environment:

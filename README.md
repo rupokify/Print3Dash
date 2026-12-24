@@ -35,17 +35,26 @@ Dark mode and phone layouts:
 
 ## Run with Docker
 
+The image is on the GitHub Container Registry and works on both Intel/AMD (amd64) and ARM (arm64) machines,
+including most NAS boxes and Raspberry Pis.
+
 ```sh
 docker run -d --name print3dash --restart unless-stopped \
   -p 8080:8080 -v print3dash-data:/data -e TZ=Europe/London \
-  print3dash:latest
+  ghcr.io/rupokify/print3dash:latest
 ```
 
 Open <http://localhost:8080> (or the NAS address). The first time, you create a login, then add your printer by its
-address. Print3Dash reads the printer's history and shows its progress. Build the image yourself with
-`docker build -t print3dash .`, or use `docker compose up -d` after editing `docker-compose.yml`.
+address. Print3Dash reads the printer's history and shows its progress.
+
+Or with Docker Compose: copy [docker-compose.yml](docker-compose.yml), set your time zone, then run `docker compose up -d`.
+
+Use a version tag such as `ghcr.io/rupokify/print3dash:0.1.0` instead of `latest` if you want updates to be your choice.
+To update, run `docker pull` (or `docker compose pull`) and start the container again. Your data lives in the
+`/data` volume, so it stays.
 
 The container must be able to reach each printer's address on your network.
+To build the image yourself instead, run `docker build -t print3dash .` and use `print3dash` as the image name.
 
 ## Run with Python
 
