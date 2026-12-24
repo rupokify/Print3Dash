@@ -7,6 +7,8 @@ name = "print3dash"
 version = "0.1.0"
 description = "A local dashboard for Qidi (Klipper/Moonraker) 3D printers: prints, filament use and printer details."
 readme = "README.md"
+license = { file = "LICENSE" }
+classifiers = ["License :: Other/Proprietary License"]
 requires-python = ">=3.10"
 dependencies = [
   "fastapi>=0.110",

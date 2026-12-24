@@ -94,3 +94,9 @@ pytest
 ```
 
 The dashboard is plain HTML, CSS and JavaScript in `src/print3dash/static` (no build step).
+
+## License
+
+Print3Dash is licensed under [Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 International (CC BY-NC-ND 4.0)](https://creativecommons.org/licenses/by-nc-nd/4.0/). The full text is in [LICENSE](LICENSE).
+
+In short: you may use and share it with credit and for non-commercial purposes, but you may not distribute modified versions or use it commercially. This is not an open-source licence.
