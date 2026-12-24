@@ -104,6 +104,7 @@ class Hub:
         self._objects: list[str] | None = None
         self._thumb_lock = asyncio.Semaphore(4)
         self._adv_cache: tuple[float, dict] | None = None
+        self._lap_cache: tuple[float, list[dict]] | None = None
         self._webcams: list[dict] | None = None
 
     # ---- lifecycle
@@ -557,6 +558,17 @@ class Hub:
                             "url": f"/api/timelapse/{quote(p)}?printer={self.pid}",
                             "thumb": f"/api/timelapse/{quote(jpg)}?printer={self.pid}" if jpg in names else None})
         return sorted(out, key=lambda x: -(x["modified"] or 0))
+
+    async def timelapses(self, max_age: float = 30.0) -> list[dict]:
+        """The printer's timelapse videos, newest first. Cached briefly; an unreachable printer gives an empty list."""
+        if self._lap_cache and time.time() - self._lap_cache[0] < max_age:
+            return self._lap_cache[1]
+        try:
+            laps = self._timelapses(await asyncio.wait_for(self.mr.files("timelapse"), 5))
+        except Exception:  # offline, timed out, or no timelapse folder: the print page just shows no video
+            return self._lap_cache[1] if self._lap_cache else []
+        self._lap_cache = (time.time(), laps)
+        return laps
 
     async def raw(self, obj: str) -> dict:
         if obj in BLOCKED_RAW:

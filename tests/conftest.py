@@ -57,7 +57,7 @@ class FakeMoonraker(Moonraker):
     async def files(self, root="gcodes"):
         self._check()
         if root == "timelapse":
-            return [{"path": "t1.mp4", "size": 10, "modified": 1}, {"path": "t1.jpg", "size": 1, "modified": 1}]
+            return getattr(self, "laps", [{"path": "t1.mp4", "size": 10, "modified": 1}, {"path": "t1.jpg", "size": 1, "modified": 1}])
         return [{"path": "a.gcode", "size": 5, "modified": 1}, {"path": "b.gcode", "size": 6, "modified": 2}]
 
     async def webcams(self):

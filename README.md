@@ -9,6 +9,7 @@ details (fans, sensors, bed mesh, files, timelapses).
 - **History only by default.** The dashboard reads the printer's own job history, so it works right away.
   Turn on *Recording* (Advanced page) to also save temperature curves and filament per layer while a
   print runs. Prints the app didn't watch are labelled "not recorded".
+- **Timelapses.** If your printer saved a timelapse of a print, it plays right on that print's page.
 - **Several printers.** Add as many as you have (up to 24). Each gets its own dashboard, and *All printers* shows them side by side.
 - **Login.** The first time you open the dashboard it asks you to create a user name and password. After that it asks you to sign in. See [Login](#login).
 - **Runs anywhere.** Python, or Docker on a NAS. It is not installed on the printer.

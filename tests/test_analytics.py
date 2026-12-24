@@ -88,3 +88,28 @@ def test_layer_ranges_split_filament_by_layer():
 
 def test_downsample_keeps_size_bounded():
     assert len(downsample([{"t": i} for i in range(1000)], 300)) == 300
+
+
+def _lap(name, modified):
+    return {"name": name, "modified": modified, "size": 5, "url": f"/x/{name}", "thumb": None}
+
+
+def test_timelapse_matches_the_print_by_file_name_and_end_time():
+    from print3dash.analytics import match_timelapse
+    job = {"filename": "vase.gcode.3mf", "end_time": 10_000.0}
+    right = _lap("timelapse_vase.gcode.3mf_20261224_1307.mp4", 10_060.0)
+    assert match_timelapse(job, [right]) is right
+    # another model, the same model printed another time, the wrong extension and a stamp that is not a date: no match
+    assert match_timelapse(job, [_lap("timelapse_gear.gcode.3mf_20261224_1307.mp4", 10_060.0)]) is None
+    assert match_timelapse(job, [_lap("timelapse_vase.gcode.3mf_20261223_0915.mp4", 4_000.0)]) is None
+    assert match_timelapse(job, [_lap("timelapse_vase.gcode.3mf_20261224_1307.jpg", 10_060.0)]) is None
+    assert match_timelapse(job, [_lap("timelapse_vase.gcode.3mf_latest.mp4", 10_060.0)]) is None
+    # two prints of one model: each gets its own video
+    first, second = _lap("timelapse_vase.gcode.3mf_20261224_0900.mp4", 3_660.0), right
+    assert match_timelapse({"filename": "vase.gcode.3mf", "end_time": 3_600.0}, [first, second]) is first
+    assert match_timelapse(job, [first, second]) is second
+    # a print that has not ended, or one with no file name, has none
+    assert match_timelapse({"filename": "vase.gcode.3mf", "end_time": None}, [right]) is None
+    assert match_timelapse({"end_time": 10_000.0}, [right]) is None
+    # a file in a sub-folder matches the plugin's name, which uses only the file's own name
+    assert match_timelapse({"filename": "models/vase.gcode.3mf", "end_time": 10_000.0}, [right]) is right

@@ -118,6 +118,30 @@ def test_live_shows_printing_even_without_a_history_record(settings, db):
     assert c.get("/api/live").json()["job"]["remaining"] is None
 
 
+def test_print_detail_includes_its_timelapse(settings, db):
+    pid = db.add_printer("Workshop", "10.0.0.1")
+    now = time.time()
+    db.upsert_jobs(pid, [job_from_history(history_item("000001", "vase.gcode.3mf", start=now - 7200, duration=1800.0)),
+                         job_from_history(history_item("000002", "gear.gcode.3mf", start=now - 3600, duration=1800.0))])
+    app, c = make(settings, db)
+    hub = app.state.fleet.hubs[pid]
+    end = now - 7200 + 1800
+    hub.mr.laps = [{"path": "timelapse_vase.gcode.3mf_20261224_0915.mp4", "size": 8_000_000, "modified": end + 60},
+                   {"path": "timelapse_vase.gcode.3mf_20261224_0915.jpg", "size": 20_000, "modified": end + 60}]
+    d = c.get("/api/prints/000001").json()
+    lap = d["timelapse"]
+    assert lap["name"].startswith("timelapse_vase") and lap["size"] == 8_000_000
+    assert lap["url"].startswith("/api/timelapse/timelapse_vase.gcode.3mf_20261224_0915.mp4") and lap["thumb"].endswith("0915.jpg?printer=%d" % pid)
+    assert c.get("/api/prints/000002").json()["timelapse"] is None   # a different print has no video
+
+
+def test_print_detail_without_a_reachable_printer_just_has_no_timelapse(settings, db):
+    pid = seed(db)
+    app, c = make(settings, db)
+    app.state.fleet.hubs[pid].mr.fail = True
+    assert c.get("/api/prints/000001").json()["timelapse"] is None
+
+
 def test_card_statuses(settings, db):
     pid = db.add_printer("Workshop", "10.0.0.1")
     app, c = make(settings, db)

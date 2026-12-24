@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+import re
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -232,3 +233,31 @@ def downsample(samples: list[dict], limit: int = 300) -> list[dict]:
         return samples
     step = len(samples) / limit
     return [samples[int(i * step)] for i in range(limit)]
+
+
+_LAP_STAMP = re.compile(r"\d{8}_\d{4,6}")
+
+
+def match_timelapse(job: dict[str, Any], timelapses: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """Find the timelapse video of a finished print.
+
+    Moonraker's timelapse plugin writes ``timelapse_<printed file>_<YYYYMMDD>_<HHMM>.mp4`` when a print ends. The file
+    name must match the job's file, and the video's own modified time (a real timestamp, so no time zones) must land
+    shortly after the job ended. That also tells apart two prints of the same model.
+    """
+    filename, end = job.get("filename"), job.get("end_time")
+    if not filename or not end:
+        return None
+    best, best_gap = None, None
+    for base in {filename, filename.rsplit("/", 1)[-1]}:
+        prefix = f"timelapse_{base}_"
+        for lap in timelapses:
+            name = lap.get("name") or ""
+            if not name.startswith(prefix) or not name.endswith(".mp4"):
+                continue
+            if not _LAP_STAMP.fullmatch(name[len(prefix):-4]) or lap.get("modified") is None:
+                continue
+            gap = lap["modified"] - end
+            if -120 <= gap <= 900 and (best_gap is None or abs(gap) < best_gap):
+                best, best_gap = lap, abs(gap)
+    return best

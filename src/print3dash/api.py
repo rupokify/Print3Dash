@@ -15,7 +15,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import __version__
 from .auth import COOKIE, SESSION_SECONDS, Auth, AuthError
-from .analytics import build_overview, build_prints, downsample, heaviest, job_view, layer_ranges
+from .analytics import build_overview, build_prints, downsample, heaviest, job_view, layer_ranges, match_timelapse
 from .config import Settings
 from .db import Database
 from .fleet import Fleet, FleetError
@@ -295,6 +295,9 @@ def create_app(settings: Settings, db: Database | None = None, mr_factory: Calla
             r["printer_color"] = p.get("color", "#7A8699")
         return {"prints": rows, "materials": mats}
 
+    def lap_info(lap):
+        return {"name": lap["name"], "url": lap["url"], "thumb": lap["thumb"], "size": lap["size"]} if lap else None
+
     @app.get("/api/prints/{job_id}")
     async def print_detail(job_id: str, printer: int | None = None):
         hub = hub_for(printer)
@@ -328,6 +331,7 @@ def create_app(settings: Settings, db: Database | None = None, mr_factory: Calla
             "meta": {k: job.get(k) for k in ("layer_height", "nozzle", "slicer", "slicer_version", "filament_name", "size", "est_length_mm")},
             "recorded": recorded, "samples": downsample(samples, 300) if recorded else [],
             "layer_ranges": ranges, "events": events,
+            "timelapse": lap_info(match_timelapse(job, await hub.timelapses())),
         }
 
     @app.get("/api/fleet")
