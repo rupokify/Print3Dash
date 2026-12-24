@@ -1,0 +1,16 @@
+services:
+  print3dash:
+    image: print3dash:latest        # build locally with `docker compose build`, or use your registry image
+    build: .
+    restart: unless-stopped
+    environment:
+      # PRINT3DASH_PRINTER: "192.168.1.50" # optional: skip the welcome screen by naming your first printer
+      TZ: "Europe/London"                  # your time zone, so days line up
+      # PRINT3DASH_USERNAME: "admin"       # optional: create the login from here instead of the setup screen
+      # PRINT3DASH_PASSWORD: "change-me-please"
+    ports:
+      - "8080:8080"
+    volumes:
+      - print3dash-data:/data
+volumes:
+  print3dash-data:

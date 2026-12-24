@@ -1,0 +1,96 @@
+# Print3Dash
+
+A local dashboard for Qidi 3D printers that run Klipper and Moonraker (tested on a Qidi Plus 5).
+It shows each print, how much filament it used, live temperatures and the camera, and the printer's
+details (fans, sensors, bed mesh, files, timelapses).
+
+- **Read only.** Print3Dash only sends `GET` requests to the printer. It never changes anything on it.
+  There are no Pause or Cancel buttons in this version.
+- **History only by default.** The dashboard reads the printer's own job history, so it works right away.
+  Turn on *Recording* (Advanced page) to also save temperature curves and filament per layer while a
+  print runs. Prints the app didn't watch are labelled "not recorded".
+- **Several printers.** Add as many as you have (up to 24). Each gets its own dashboard, and *All printers* shows them side by side.
+- **Login.** The first time you open the dashboard it asks you to create a user name and password. After that it asks you to sign in. See [Login](#login).
+- **Runs anywhere.** Python, or Docker on a NAS. It is not installed on the printer.
+
+## Run with Docker
+
+```sh
+docker run -d --name print3dash --restart unless-stopped \
+  -p 8080:8080 -v print3dash-data:/data -e TZ=Europe/London \
+  print3dash:latest
+```
+
+Open <http://localhost:8080> (or the NAS address). The first time, you create a login, then add your printer by its
+address. Print3Dash reads the printer's history and shows its progress. Build the image yourself with
+`docker build -t print3dash .`, or use `docker compose up -d` after editing `docker-compose.yml`.
+
+The container must be able to reach each printer's address on your network.
+
+## Run with Python
+
+```sh
+python3 -m venv .venv && . .venv/bin/activate
+pip install .
+print3dash --port 8080 --data-dir ./data
+```
+
+## First run and several printers
+
+1. **Create your login** (see [Login](#login)).
+2. **Add your printer:** a name and its address (find it in the Qidi Maker app, or on the printer's screen under
+   Settings, Network). *Test connection* shows what was found before anything is saved.
+3. **Import:** the history is read newest first, with a progress screen. You can open the dashboard at any time and it
+   keeps filling in. If the printer stops answering, what was imported is kept and the import carries on once it is back.
+
+Add more printers from *Add printer* in the sidebar. *All printers* shows every printer's status, combined totals and
+recent prints. Each printer has its own overview, prints and Advanced page.
+
+**Changing printers later:** every card on *All printers* has a pencil button, and the sidebar has a *Manage* link.
+*Manage printers* lists them all, and *Edit* opens a printer's name, address, colour and recording switch. Changing the
+address reconnects to the new one. *Remove this printer* asks you to type its name first, and deletes its saved history
+from this app (never anything on the printer). Recording can also be switched on the printer's own Advanced page.
+
+To skip the welcome screen (for example in Docker), set `PRINT3DASH_PRINTER` to the first printer's address.
+
+## Settings
+
+| Environment variable | Flag | Default | |
+|---|---|---|---|
+| `PRINT3DASH_PRINTER` | `--printer` | *(none)* | Optional: the first printer, as `host`, `host:port` or a URL. It only applies when no printers exist yet. Moonraker is assumed on port 7125 and the camera on port 80. |
+| `PRINT3DASH_PORT` | `--port` | `8080` | Port the dashboard listens on. |
+| `PRINT3DASH_HOST` | `--host` | `0.0.0.0` | Interface to listen on. |
+| `PRINT3DASH_DATA_DIR` | `--data-dir` | `./data` (`/data` in Docker) | Where the database and cached model previews are kept. |
+| `PRINT3DASH_USERNAME` | | `admin` | User name to create when `PRINT3DASH_PASSWORD` is set. |
+| `PRINT3DASH_PASSWORD` | | *(unset)* | Creates the account (or resets its password) each time the app starts. Skips the login setup screen. |
+| `PRINT3DASH_AUTH` | `--no-auth` | `on` | Set to `off` to turn the login off, only on a network you fully trust. |
+
+Recording is set per printer, and price per kg and currency for everything, in the dashboard (Advanced page).
+
+## Notes
+
+- Don't expose the dashboard to the internet without HTTPS in front of it (a reverse proxy such as Caddy or Nginx Proxy Manager). The login protects the page, but passwords and cookies travel in plain text over plain HTTP.
+- Weights: the slicer's own estimate is used when the printer has one. "Extruded" grams are the filament length the printer measured, converted with the slicer's length-to-weight ratio, so they differ a few percent from the estimate.
+- Each open camera view holds one stream open on the printer, which has limited memory. Close the Camera tab when you are not watching.
+- Model previews are cached in the data folder, so the dashboard opens quickly and keeps working when a printer is off.
+- Upgrading from the single-printer version is automatic: your history becomes the first printer (named "Printer"; rename it in Advanced).
+
+## Login
+
+- **First run:** the dashboard shows *Create your login*. Whoever opens it first creates the account, so do this on a
+  trusted network. To skip that screen, start the app with `PRINT3DASH_PASSWORD` (and optionally `PRINT3DASH_USERNAME`).
+- **Forgot the password:** set `PRINT3DASH_PASSWORD` to a new one and restart. The old password and all sessions stop working.
+- **Change the password or sign out:** Advanced page, *Account*. Changing the password signs out every other device.
+- **How it works:** one account. The password is stored only as a salted scrypt hash. A sign-in lasts 14 days and
+  lives in an HttpOnly, SameSite cookie. Five wrong passwords from one address lock sign-in from it for 5 minutes.
+  Everything under `/api` (including the camera and timelapse videos) needs a sign-in, except `/api/health`.
+- **Behind a reverse proxy:** forward the `Host` and `X-Forwarded-Proto` headers so the cookie gets the Secure flag on HTTPS.
+
+## Development
+
+```sh
+pip install -e ".[dev]"
+pytest
+```
+
+The dashboard is plain HTML, CSS and JavaScript in `src/print3dash/static` (no build step).
