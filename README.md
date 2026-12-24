@@ -13,6 +13,26 @@ details (fans, sensors, bed mesh, files, timelapses).
 - **Login.** The first time you open the dashboard it asks you to create a user name and password. After that it asks you to sign in. See [Login](#login).
 - **Runs anywhere.** Python, or Docker on a NAS. It is not installed on the printer.
 
+## Screenshots
+
+Screenshots use sample data from pretend printers, not real prints.
+
+![A printer's overview: live print, temperatures, filament totals and charts](docs/screenshots/overview.png)
+
+| All printers | Print detail |
+|---|---|
+| ![All printers side by side, with filament by printer and recent prints](docs/screenshots/all-printers.png) | ![One print: filament used, estimate versus actual, job details](docs/screenshots/print-detail.png) |
+
+| Prints, sortable by filament | Manage printers |
+|---|---|
+| ![The prints table, sorted by filament used](docs/screenshots/prints.png) | ![Edit, recolour or remove a printer](docs/screenshots/manage-printers.png) |
+
+Dark mode and phone layouts:
+
+| Dark | Phone |
+|---|---|
+| ![The overview in dark mode](docs/screenshots/overview-dark.png) | <img src="docs/screenshots/overview-phone.png" width="260" alt="The overview on a phone"> |
+
 ## Run with Docker
 
 ```sh
