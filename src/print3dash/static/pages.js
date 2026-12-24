@@ -44,15 +44,15 @@
       info = `<div class="notice">Can't reach the printer at ${esc(lv.printer || "the configured address")}. Retrying every few seconds.<div class="mono" style="font-size:12px;margin-top:6px;opacity:.8">${esc(lv.error || "")}</div></div>`;
     } else if (printing && lv.job) {
       const j = lv.job, pct = (lv.progress || 0) * 100;
-      info = `<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span class="chip printing">${lv.state === "paused" ? "⏸️ Paused" : "🔥 Printing"}</span><span class="muted" style="font-size:12px">started ${hhmm(j.started)} · ${esc(j.material)}</span></div>
+      info = `<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span class="chip printing">${lv.state === "paused" ? "⏸️ Paused" : "🔥 Printing"}</span><span class="muted" style="font-size:12px">${[j.started ? `started ${hhmm(j.started)}` : "", j.material || ""].filter(Boolean).map(esc).join(" · ")}</span></div>
         <div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap">${U.ring(pct)}
           <div style="min-width:0;flex:1 1 200px"><div style="font-family:'Bricolage Grotesque',system-ui,sans-serif;font-size:28px;font-weight:600;line-height:1.1;overflow-wrap:anywhere">${esc(cleanName(lv.filename))}</div>
           <div class="mono muted" style="font-size:12px;margin-top:6px;overflow-wrap:anywhere">${esc(lv.filename)}${j.layer_height ? ` · ${j.layer_height.toFixed(2)} mm` : ""}</div></div></div>
         <div class="grid-auto">
           <div class="tile"><div class="k">Layer</div><div class="v mono">${lv.layer ?? "–"}/${lv.total_layers ?? "–"}</div></div>
-          <div class="tile"><div class="k">Time left</div><div class="v mono">${dur(j.remaining)}</div></div>
-          <div class="tile"><div class="k">Finishes</div><div class="v mono">${hhmm(j.eta)}</div></div>
-          <div class="tile"><div class="k">Extruded</div><div class="v mono">${num(j.extruded_grams)} g</div><div class="k mono">${j.est_grams ? `of ${num(j.est_grams)} g est.` : ""}</div></div>
+          <div class="tile"><div class="k">Time left</div><div class="v mono">${j.remaining != null ? dur(j.remaining) : "–"}</div></div>
+          <div class="tile"><div class="k">Finishes</div><div class="v mono">${j.eta != null ? hhmm(j.eta) : "–"}</div></div>
+          <div class="tile"><div class="k">Extruded</div><div class="v mono">${j.extruded_grams != null ? `${num(j.extruded_grams)} g` : "–"}</div><div class="k mono">${j.est_grams ? `of ${num(j.est_grams)} g est.` : ""}</div></div>
         </div>`;
     } else {
       const lp = state.lastPrint;

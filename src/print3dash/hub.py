@@ -195,6 +195,18 @@ class Hub:
                 "est_time": est_total, "remaining": round(remaining), "eta": round(time.time() + remaining),
                 "started": job.get("start_time"),
             }
+        elif lv.get("state") in ("printing", "paused"):
+            # The printer says it is printing but we have no history record for the job yet (it can take up to a
+            # sync interval to arrive, or the printer's job history is off). Show what the live data alone tells us.
+            progress = lv.get("progress") or 0.0
+            elapsed = lv.get("print_duration") or 0.0
+            remaining = max(elapsed / progress - elapsed, 0) if progress > 0.03 and elapsed > 60 else None
+            lv["job"] = {
+                "id": None, "thumb": None, "material": None, "layer_height": None, "est_grams": None, "extruded_grams": None,
+                "est_time": None, "remaining": round(remaining) if remaining is not None else None,
+                "eta": round(time.time() + remaining) if remaining is not None else None,
+                "started": round(time.time() - elapsed) if elapsed else None, "partial": True,
+            }
         return lv
 
     # ---- history sync

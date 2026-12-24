@@ -96,6 +96,28 @@ def test_live_uses_running_job_and_card_status(settings, db):
     assert card["status"] == "printing" and card["progress"] == 50 and card["job"]["remaining"] == 1800
 
 
+def test_live_shows_printing_even_without_a_history_record(settings, db):
+    """The printer says it is printing but its job isn't in our history yet (or history is off)."""
+    pid = db.add_printer("Workshop", "10.0.0.1")
+    app, c = make(settings, db)
+    hub = app.state.fleet.hubs[pid]
+    hub.connected, hub.live_ts = True, time.time()
+    hub.live = normalise_live({
+        "print_stats": {"state": "printing", "filename": "new.gcode.3mf", "print_duration": 600, "filament_used": 1000.0,
+                        "info": {"current_layer": 5, "total_layer": 50}},
+        "virtual_sdcard": {"progress": 0.25}, "extruder": {"temperature": 250, "target": 250}, "heater_bed": {"temperature": 80, "target": 80},
+    })
+    lv = c.get("/api/live").json()
+    j = lv["job"]
+    assert lv["state"] == "printing" and j["partial"] is True and j["id"] is None
+    assert j["remaining"] == 1800 and j["material"] is None and j["extruded_grams"] is None
+    card = c.get("/api/printers").json()["printers"][0]
+    assert card["status"] == "printing" and card["progress"] == 25 and card["job"]["remaining"] == 1800
+    # right at the start there is not enough progress to estimate a time
+    hub.live = normalise_live({"print_stats": {"state": "printing", "filename": "new.gcode.3mf", "print_duration": 20}, "virtual_sdcard": {"progress": 0.01}})
+    assert c.get("/api/live").json()["job"]["remaining"] is None
+
+
 def test_card_statuses(settings, db):
     pid = db.add_printer("Workshop", "10.0.0.1")
     app, c = make(settings, db)
