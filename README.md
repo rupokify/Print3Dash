@@ -45,7 +45,7 @@ Screenshots use sample data from pretend printers, not real prints.
 
 | All printers | Print detail |
 |---|---|
-| ![All printers side by side, with filament by printer and recent prints](docs/screenshots/all-printers.png) | ![One print: filament used, estimate versus actual, job details](docs/screenshots/print-detail.png) |
+| ![All printers side by side, with filament by printer and recent prints](docs/screenshots/all-printers.png) | ![One print: filament used, temperatures with a hover read-out, filament per layer range, estimate versus actual](docs/screenshots/print-detail.png) |
 
 | Prints, sortable by filament | Manage printers |
 |---|---|
