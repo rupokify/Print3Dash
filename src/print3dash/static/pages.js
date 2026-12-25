@@ -60,7 +60,7 @@
         <div style="font-family:'Bricolage Grotesque',system-ui,sans-serif;font-size:28px;font-weight:600;line-height:1.1">Nothing printing</div>
         ${lp ? `<div class="grid-auto"><div class="tile" style="grid-column:span 2"><div class="k">Last print · ${when(lp.start)}</div><div class="v ellipsis">${esc(lp.name)}</div></div><div class="tile"><div class="k">Result</div><div class="v">${chip(lp.group)}</div></div><div class="tile"><div class="k">Filament</div><div class="v mono">${num(lp.grams)} g</div></div></div>` : ""}`;
     }
-    $("#live-info").innerHTML = info;
+    $("#live-info").innerHTML = info + (lv.connected ? P3D.spoolStrip(lv) : "");
 
     const n = lv.nozzle || {}, b = lv.bed || {}, c = lv.chamber || {};
     const t = (v) => (v == null ? "–" : `${Math.round(v)}°`);
@@ -201,7 +201,7 @@
     const stats = `<div style="flex:2 1 520px;min-width:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px">
       ${stat("spool", "Filament extruded", `${num(p.grams)} g`, `${p.length_m} m · ${num(lengthCm3, 1)} cm³`)}
       ${stat("clock", "Print time", dur(p.duration), p.est_time ? `estimate ${dur(p.est_time)}` : "no estimate")}
-      ${stat("coin", "Material cost", money(p.cost), `${money(state.settings.price_per_kg)} / kg`)}
+      ${stat("coin", "Material cost", money(p.cost), `${money(p.per_kg ?? state.settings.price_per_kg)} / kg`)}
       ${stat("layers", "Layers", rec ? maxLayer : "–", `${m.layer_height ? m.layer_height.toFixed(2) + " mm" : ""}${m.nozzle ? " · nozzle " + m.nozzle : ""}`)}
       ${stat("act", "Estimate vs actual", diffPct == null ? "–" : `${diffPct >= 0 ? "+" : ""}${diffPct.toFixed(1)}%`, est ? `est ${num(est)} g · extruded ${num(p.grams)} g` : "slicer gave no estimate", estBar)}
       ${stat("file", "Slicer", esc(m.slicer || "–"), esc(m.slicer_version || ""), "", 22)}</div>`;
@@ -227,9 +227,10 @@
       .map(([k, v]) => `<div class="kv"><span>${k}</span><span class="mono" style="text-align:right;overflow-wrap:anywhere">${esc(v)}</span></div>`).join("");
     $("#main").innerHTML = `<a href="#/p/${pid}/prints" style="display:inline-flex;align-items:center;gap:8px;font-weight:500;text-decoration:none">${icon("back", 16, 2)}Back to prints</a>
       <header class="head"><div style="display:flex;flex-direction:column;gap:8px"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">${chip(p.group)}${state.printers.length > 1 ? `<span class="pill" style="padding:4px 12px"><span class="tag-dot" style="background:${esc(d.printer.color)}"></span>${esc(d.printer.name)}</span>` : ""}<span class="muted" style="font-size:12px">${when(p.start)} → ${p.end ? hhmm(p.end) : "now"} · ${esc(p.material)}</span>${!rec && p.group !== "printing" ? `<span class="chip cancelled" style="border-style:dashed">History only · not recorded</span>` : ""}</div><h1 style="overflow-wrap:anywhere">${esc(p.name)}</h1></div></header>
-      <section class="row">${stage}${stats}</section>${charts}${lapCard}
+      <section class="row">${stage}${stats}</section>${charts}${P3D.spoolCard(d, pid)}${lapCard}
       <section class="row"><div class="card" style="flex:1 1 380px;display:flex;flex-direction:column;gap:12px">${h2("file", "Job details")}${details}</div>
         <div class="card" style="flex:1 1 380px;display:flex;flex-direction:column;gap:12px">${h2("list", "Event log", "b")}<div style="display:flex;flex-direction:column;gap:20px;padding-left:20px;border-left:2px solid var(--line)">${events}</div></div></section>`;
+    P3D.wireSpoolCard(d, pid, id, () => P3D.route());
   }
 
   // ---------------------------------------------------------------- advanced

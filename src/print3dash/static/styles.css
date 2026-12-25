@@ -222,3 +222,47 @@ a.tr:hover { background: var(--card2); }
 .mhead { display: flex; align-items: center; gap: 14px; padding: 14px 16px; flex-wrap: wrap; }
 .meditor { display: flex; flex-wrap: wrap; gap: 24px; justify-content: space-between; padding: 18px 18px 22px; border-top: 1px solid var(--line); }
 .meditor[hidden] { display: none; }
+
+/* ---- spools */
+.spkpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; }
+.spkpi { padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; }
+.spgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 16px; }
+.spcard { position: relative; padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+.spcard:hover { border-color: var(--mut); }
+.spcard .cardlink::after { border-radius: 20px; }
+.sptag { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.sptag.neutral { background: var(--card2); border: 1px solid var(--line); color: var(--text); }
+.sptag.muted { color: var(--mut); }
+.spchip { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 999px; background: var(--card2); border: 1px solid var(--line); color: var(--text); font-size: 13px; font-weight: 500; white-space: nowrap; }
+.spchip:hover { border-color: var(--mut); }
+.spchip.on { background: var(--acc); border-color: var(--acc); color: var(--onacc); font-weight: 600; }
+.spseg { align-self: flex-start; display: inline-flex; padding: 4px; border-radius: 12px; background: var(--card2); border: 1px solid var(--line); gap: 4px; }
+.spseg button { padding: 8px 14px; border-radius: 9px; border: 0; background: transparent; font-size: 13px; font-weight: 500; color: var(--mut); white-space: nowrap; }
+.spseg button.on { background: var(--card); color: var(--text); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.18); }
+.spfield { display: flex; flex-direction: column; gap: 6px; min-width: 0; font-size: 13px; }
+.spfield > span:first-child { font-weight: 500; }
+.spcols { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+.spprev { flex: 0 1 360px; min-width: 300px; display: flex; flex-direction: column; gap: 14px; position: sticky; top: 20px; align-self: flex-start; }
+.sprow { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-top: 1px solid var(--line); }
+.spstrip, .sprowcard { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 14px; background: var(--card2); border: 1px solid var(--line); text-decoration: none; color: inherit; min-width: 0; }
+.spstrip:hover, .sprowcard:hover { border-color: var(--mut); }
+.spstrip.dashed, .sprowcard.dashed { background: transparent; border: 1.5px dashed var(--plate); }
+.kvs { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.linkbtn { border: 0; background: none; color: var(--mut); text-decoration: underline; font-size: 13px; padding: 4px; }
+.linkbtn:hover { color: var(--bad); }
+.dlg-back { position: fixed; inset: 0; z-index: 50; background: rgba(8,11,16,.58); display: flex; align-items: flex-start; justify-content: center; padding: 8vh 16px 16px; overflow: auto; }
+.dlg { width: 560px; max-width: 100%; border-radius: 24px; background: var(--card); border: 1px solid var(--line); box-shadow: 0 24px 70px rgba(0,0,0,.45); padding: 26px; display: flex; flex-direction: column; gap: 16px; }
+.dlgh { margin: 0; font-family: "Bricolage Grotesque", "Hanken Grotesk", system-ui, sans-serif; font-size: 24px; font-weight: 700; line-height: 1.15; }
+.dlgfoot { display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+.dlg .btn[disabled] { opacity: .5; cursor: not-allowed; }
+.spopt { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; border: 0; background: transparent; width: 100%; }
+.spopt:hover, .spopt.on { background: var(--card2); }
+.sp-radio { width: 18px; height: 18px; border-radius: 9px; border: 2px solid var(--plate); flex: 0 0 18px; display: inline-block; }
+.sp-radio.on { border: 5px solid var(--acc); }
+@media (max-width: 600px) {
+  .spkpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .spkpi { padding: 14px; }
+  .spkpi .mono { font-size: 30px !important; }
+  .spgrid { grid-template-columns: 1fr; }
+  .dlg { padding: 20px; border-radius: 20px; }
+}

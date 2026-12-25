@@ -45,7 +45,7 @@
       <div style="display:flex;align-items:center;gap:10px;min-width:0"><span style="width:12px;height:12px;border-radius:6px;background:${esc(p.color)};flex:0 0 12px"></span>
         <div style="min-width:0;flex:1"><div style="font-family:'Bricolage Grotesque',system-ui,sans-serif;font-size:19px;font-weight:600;line-height:1.1" class="ellipsis"><a class="cardlink" href="#/p/${p.id}">${esc(p.name)}</a></div><div class="mono muted ellipsis" style="font-size:11px">${esc(p.address)}</div></div>
         <span style="padding:5px 11px;border-radius:999px;font-size:12px;font-weight:600;background:${bg};color:${fg};white-space:nowrap">${label}</span>
-        <a class="editbtn" href="#/printers/${p.id}" aria-label="Edit ${esc(p.name)}" title="Edit ${esc(p.name)}">${icon("edit", 16, 2)}</a></div>${body}</div>`;
+        <a class="editbtn" href="#/printers/${p.id}" aria-label="Edit ${esc(p.name)}" title="Edit ${esc(p.name)}">${icon("edit", 16, 2)}</a></div>${body}${P3D.spoolRow(p)}</div>`;
   }
 
   function renderCards() {

@@ -34,6 +34,25 @@ CREATE TABLE IF NOT EXISTS samples (
 CREATE INDEX IF NOT EXISTS samples_job ON samples(printer_id, job_id, t);
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, username TEXT NOT NULL, created REAL, expires REAL NOT NULL);
+CREATE TABLE IF NOT EXISTS spools (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  brand TEXT NOT NULL DEFAULT '', product TEXT NOT NULL DEFAULT '', material TEXT NOT NULL DEFAULT 'PLA',
+  color_name TEXT NOT NULL DEFAULT '', color_hex TEXT NOT NULL DEFAULT '#8A93A0',
+  diameter REAL NOT NULL DEFAULT 1.75, net_g REAL NOT NULL DEFAULT 1000, empty_g REAL NOT NULL DEFAULT 200,
+  price REAL, bought REAL, start_g REAL NOT NULL DEFAULT 1000, notes TEXT NOT NULL DEFAULT '',
+  created REAL NOT NULL, archived INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS spool_loads (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, spool_id INTEGER NOT NULL, printer_id INTEGER NOT NULL,
+  loaded REAL NOT NULL, unloaded REAL
+);
+CREATE INDEX IF NOT EXISTS spool_loads_printer ON spool_loads(printer_id, loaded);
+CREATE TABLE IF NOT EXISTS spool_adjust (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, spool_id INTEGER NOT NULL, ts REAL NOT NULL, delta_g REAL NOT NULL,
+  kind TEXT NOT NULL, scale_g REAL, note TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS spool_adjust_spool ON spool_adjust(spool_id, ts);
+CREATE TABLE IF NOT EXISTS job_spool (printer_id INTEGER NOT NULL, job_id TEXT NOT NULL, spool_id INTEGER, PRIMARY KEY (printer_id, job_id));
 """
 
 JOB_COLUMNS = ("job_id, filename, status, start_time, end_time, print_duration, total_duration, filament_used_mm, "
@@ -156,7 +175,7 @@ class Database:
 
     def delete_printer(self, printer_id: int) -> None:
         with self.lock:
-            for table in ("samples", "jobs"):
+            for table in ("samples", "jobs", "spool_loads", "job_spool"):
                 self.conn.execute(f"DELETE FROM {table} WHERE printer_id=?", (printer_id,))
             self.conn.execute("DELETE FROM printers WHERE id=?", (printer_id,))
             self.conn.commit()
@@ -219,6 +238,82 @@ class Database:
     def sample_job_keys(self) -> set[tuple[int, str]]:
         with self.lock:
             return {(r[0], r[1]) for r in self.conn.execute("SELECT DISTINCT printer_id, job_id FROM samples")}
+
+    # ---- spools (kept in this app's own database; nothing here ever reaches a printer)
+    SPOOL_FIELDS = ("brand", "product", "material", "color_name", "color_hex", "diameter", "net_g", "empty_g", "price", "bought", "start_g", "notes", "archived")
+
+    def spools(self) -> list[dict]:
+        with self.lock:
+            return [dict(r) for r in self.conn.execute("SELECT * FROM spools ORDER BY id")]
+
+    def spool(self, spool_id: int) -> dict | None:
+        with self.lock:
+            row = self.conn.execute("SELECT * FROM spools WHERE id=?", (spool_id,)).fetchone()
+            return dict(row) if row else None
+
+    def add_spool(self, fields: dict) -> int:
+        cols = [k for k in self.SPOOL_FIELDS if k in fields]
+        with self.lock:
+            cur = self.conn.execute(
+                f"INSERT INTO spools ({', '.join(cols + ['created'])}) VALUES ({', '.join('?' * (len(cols) + 1))})",
+                (*[fields[k] for k in cols], time.time()))
+            self.conn.commit()
+            return int(cur.lastrowid)
+
+    def update_spool(self, spool_id: int, **fields: Any) -> None:
+        fields = {k: v for k, v in fields.items() if k in self.SPOOL_FIELDS}
+        if not fields:
+            return
+        with self.lock:
+            self.conn.execute(f"UPDATE spools SET {', '.join(f'{k}=?' for k in fields)} WHERE id=?", (*fields.values(), spool_id))
+            self.conn.commit()
+
+    def delete_spool(self, spool_id: int) -> None:
+        with self.lock:
+            for table in ("spool_loads", "spool_adjust"):
+                self.conn.execute(f"DELETE FROM {table} WHERE spool_id=?", (spool_id,))
+            self.conn.execute("DELETE FROM job_spool WHERE spool_id=?", (spool_id,))
+            self.conn.execute("DELETE FROM spools WHERE id=?", (spool_id,))
+            self.conn.commit()
+
+    def spool_loads(self) -> list[dict]:
+        with self.lock:
+            return [dict(r) for r in self.conn.execute("SELECT * FROM spool_loads ORDER BY loaded")]
+
+    def load_spool(self, spool_id: int, printer_id: int, now: float) -> None:
+        """Put a spool on a printer: whatever was on that printer, and wherever this spool was, is unloaded first."""
+        with self.lock:
+            self.conn.execute("UPDATE spool_loads SET unloaded=? WHERE unloaded IS NULL AND (printer_id=? OR spool_id=?)", (now, printer_id, spool_id))
+            self.conn.execute("INSERT INTO spool_loads(spool_id, printer_id, loaded) VALUES (?, ?, ?)", (spool_id, printer_id, now))
+            self.conn.commit()
+
+    def unload_spool(self, spool_id: int, now: float) -> None:
+        with self.lock:
+            self.conn.execute("UPDATE spool_loads SET unloaded=? WHERE unloaded IS NULL AND spool_id=?", (now, spool_id))
+            self.conn.commit()
+
+    def spool_adjusts(self) -> list[dict]:
+        with self.lock:
+            return [dict(r) for r in self.conn.execute("SELECT * FROM spool_adjust ORDER BY ts, id")]
+
+    def add_adjust(self, spool_id: int, ts: float, delta_g: float, kind: str, scale_g: float | None = None, note: str = "") -> None:
+        with self.lock:
+            self.conn.execute("INSERT INTO spool_adjust(spool_id, ts, delta_g, kind, scale_g, note) VALUES (?, ?, ?, ?, ?, ?)",
+                              (spool_id, ts, delta_g, kind, scale_g, note))
+            self.conn.commit()
+
+    def job_spools(self) -> dict[tuple[int, str], int | None]:
+        with self.lock:
+            return {(r["printer_id"], r["job_id"]): r["spool_id"] for r in self.conn.execute("SELECT * FROM job_spool")}
+
+    def set_job_spool(self, printer_id: int, job_id: str, spool_id: int | None, auto: bool = False) -> None:
+        with self.lock:
+            if auto:
+                self.conn.execute("DELETE FROM job_spool WHERE printer_id=? AND job_id=?", (printer_id, job_id))
+            else:
+                self.conn.execute("INSERT INTO job_spool(printer_id, job_id, spool_id) VALUES (?, ?, ?) "
+                                  "ON CONFLICT(printer_id, job_id) DO UPDATE SET spool_id=excluded.spool_id", (printer_id, job_id, spool_id))
+            self.conn.commit()
 
     # ---- settings
     def settings(self) -> dict[str, str]:

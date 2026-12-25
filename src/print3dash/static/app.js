@@ -1,6 +1,7 @@
 /* Print3Dash core: state, routing, the sidebar with the printers list, theme and login.
    Hash routes: #/ (home) · #/welcome · #/import/<id> · #/all · #/all/prints · #/add
-                #/p/<id> · #/p/<id>/prints · #/p/<id>/print/<job> · #/p/<id>/advanced */
+                #/p/<id> · #/p/<id>/prints · #/p/<id>/print/<job> · #/p/<id>/advanced
+                #/spools · #/spools/new · #/spools/<id> · #/spools/<id>/edit */
 (() => {
   const $ = (s, el = document) => el.querySelector(s);
   const { esc, icon } = U;
@@ -98,10 +99,12 @@
     if (!state.shellOn || !$("#links")) return;
     const pid = state.pid;
     const target = typeof pid === "number" ? pid : state.lastPid;
-    const items = typeof pid === "number"
-      ? [["overview", "Overview", `#/p/${pid}`], ["prints", "Prints", `#/p/${pid}/prints`], ["advanced", "Advanced", `#/p/${pid}/advanced`]]
-      : [["overview", "Overview", "#/all"], ["prints", "Prints", "#/all/prints"], ["advanced", "Advanced", target ? `#/p/${target}/advanced` : "#/all"]];
-    const active = { overview: "overview", fleet: "overview", prints: "prints", print: "prints", advanced: "advanced" }[state.page] || "";
+    const solo = state.printers.length === 1 ? state.printers[0].id : null;   // with one printer the links go straight to it
+    const base = typeof pid === "number" ? pid : solo;
+    const items = typeof base === "number"
+      ? [["overview", "Overview", `#/p/${base}`], ["prints", "Prints", `#/p/${base}/prints`], ["spools", "Spools", "#/spools"], ["advanced", "Advanced", `#/p/${base}/advanced`]]
+      : [["overview", "Overview", "#/all"], ["prints", "Prints", "#/all/prints"], ["spools", "Spools", "#/spools"], ["advanced", "Advanced", target ? `#/p/${target}/advanced` : "#/all"]];
+    const active = { overview: "overview", fleet: "overview", prints: "prints", print: "prints", spools: "spools", advanced: "advanced" }[state.page] || "";
     $("#links").innerHTML = items.map(([k, label, href]) => `<a href="${href}" class="${k === active ? "on" : ""}" ${k === active ? 'aria-current="page"' : ""}>${icon(k, 20)}${label}</a>`).join("");
 
     const rows = [];
@@ -161,6 +164,7 @@
       if (!state.printers.length) return go("#/welcome");
       if (head === "all") { state.pid = "all"; state.page = parts[1] === "prints" ? "prints" : "fleet"; ensureShell(); renderSidebar(); return await (parts[1] === "prints" ? P.prints() : P.fleet()); }
       if (head === "printers") { state.pid = null; state.page = "manage"; ensureShell(); renderSidebar(); return await P.manage(Number(parts[1]) || null); }
+      if (head === "spools") { state.pid = null; state.page = "spools"; ensureShell(); renderSidebar(); return await P.spools(parts.slice(1)); }
       if (head === "add") { state.pid = null; state.page = "add"; ensureShell(); renderSidebar(); return await P.add(); }
       let pid, rest;
       if (head === "p") { pid = Number(parts[1]); rest = parts.slice(2); }

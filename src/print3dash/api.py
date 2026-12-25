@@ -21,6 +21,7 @@ from .db import Database
 from .fleet import Fleet, FleetError
 from .hub import BLOCKED_RAW, Hub
 from .moonraker import Moonraker, MoonrakerError
+from .spools import SpoolError, Spools
 
 STATIC = Path(__file__).parent / "static"
 
@@ -167,6 +168,21 @@ def create_app(settings: Settings, db: Database | None = None, mr_factory: Calla
             out.append(j)
         return out
 
+    spools = Spools(db, lambda: jobs_with_live(None), lambda: prefs()["price_per_kg"])
+    app.state.spools = spools
+
+    def spool_checked(pid: int, lv: dict) -> dict | None:
+        """The spool on this printer, and whether it holds enough for the print that is running."""
+        book = spools.book()
+        sp = book.brief(book.on_printer.get(pid))
+        if not sp:
+            return None
+        job = lv.get("job") or {}
+        if job.get("id") and job.get("est_grams") and job.get("extruded_grams") is not None:
+            need = max(job["est_grams"] - job["extruded_grams"], 0.0)   # the part already printed is already off the spool
+            sp = {**sp, "need_g": round(need, 1), "short_g": round(max(need - sp["left_g"], 0.0), 1)}
+        return sp
+
     def card(hub: Hub) -> dict:
         row = hub.printer
         lv = hub.live_view()
@@ -191,7 +207,7 @@ def create_app(settings: Settings, db: Database | None = None, mr_factory: Calla
             "filename": lv.get("filename") if status in ("printing", "paused") else None,
             "job": job, "layer": lv.get("layer"), "total_layers": lv.get("total_layers"),
             "nozzle": lv.get("nozzle"), "bed": lv.get("bed"), "last_print": last,
-            "last_seen": hub.live_ts or None,
+            "last_seen": hub.live_ts or None, "spool": spool_checked(hub.pid, lv),
             "import": {"state": imp["state"], "pct": imp["pct"]} if not row.get("import_done") or imp["state"] == "running" else {"state": "done", "pct": 100},
         }
 
@@ -202,7 +218,8 @@ def create_app(settings: Settings, db: Database | None = None, mr_factory: Calla
 
     @app.get("/api/settings")
     async def get_settings():
-        return {**prefs(), "read_only": settings.read_only, "version": __version__, "printers": len(db.printers())}
+        return {**prefs(), "read_only": settings.read_only, "version": __version__, "printers": len(db.printers()),
+                "spools": sum(1 for s in db.spools() if not s["archived"])}
 
     @app.put("/api/settings")
     async def put_settings(body: dict = Body(...)):
@@ -253,6 +270,7 @@ def create_app(settings: Settings, db: Database | None = None, mr_factory: Calla
         if not db.printer(printer_id):
             raise HTTPException(404, "No such printer")
         await fleet.remove(printer_id)
+        spools.changed()
         return {"ok": True}
 
     @app.get("/api/printers/{printer_id}/import")
@@ -267,7 +285,10 @@ def create_app(settings: Settings, db: Database | None = None, mr_factory: Calla
     # ---- live and history (per printer: ?printer=<id>, the first printer when omitted)
     @app.get("/api/live")
     async def live(printer: int | None = None):
-        return hub_for(printer).live_view()
+        hub = hub_for(printer)
+        lv = hub.live_view()
+        lv["spool"] = spool_checked(hub.pid, lv)
+        return lv
 
     @app.get("/api/overview")
     async def overview(printer: int | None = None, days: int = Query(30, ge=7, le=365)):
@@ -310,6 +331,15 @@ def create_app(settings: Settings, db: Database | None = None, mr_factory: Calla
                    "print_duration": lv.get("print_duration") or job.get("print_duration") or 0.0}
         price = prefs()["price_per_kg"]
         view = job_view(job, price)
+        book = spools.book()
+        sid = book.by_job.get((hub.pid, str(job_id)))
+        spool = book.brief(sid)
+        if spool:
+            spool = {**spool, "grams": view["grams"], "after_g": round(max(book.after_job(sid, job), 0.0), 1)}
+            view["cost"] = round(view["grams"] / 1000 * book.per_kg(sid), 2)
+        view["per_kg"] = round(book.per_kg(sid), 2)
+        view["cost_from_spool"] = bool(spool and spool.get("per_kg") is not None)
+        choices = [book.brief(i) for i in book.rows if not book.rows[i]["archived"] or i == sid]
         samples = db.samples(hub.pid, job_id)
         recorded = len(samples) >= 2
         events = []
@@ -332,7 +362,79 @@ def create_app(settings: Settings, db: Database | None = None, mr_factory: Calla
             "recorded": recorded, "samples": downsample(samples, 300) if recorded else [],
             "layer_ranges": ranges, "events": events,
             "timelapse": lap_info(match_timelapse(job, await hub.timelapses())),
+            "spool": {"used": spool, "manual": (hub.pid, str(job_id)) in book.manual, "choices": choices,
+                      "loaded_here": book.brief(book.on_printer.get(hub.pid))},
         }
+
+    @app.put("/api/prints/{job_id}/spool")
+    async def print_spool(job_id: str, printer: int | None = None, body: dict = Body(...)):
+        hub = hub_for(printer)
+        if not db.job(hub.pid, job_id):
+            raise HTTPException(404, "Unknown print")
+        try:
+            spools.set_print_spool(hub.pid, job_id, body)
+        except (KeyError, ValueError, TypeError):
+            raise HTTPException(400, "Unknown spool")
+        return {"ok": True}
+
+    # ---- spools (the app's own inventory: nothing here ever reaches a printer)
+    def spool_errors(fn):
+        try:
+            return fn()
+        except SpoolError as exc:
+            raise HTTPException(400, str(exc))
+        except KeyError:
+            raise HTTPException(404, "No such spool or printer")
+
+    @app.get("/api/spools")
+    async def spools_list():
+        book = spools.book()
+        return {"spools": [book.view(i) for i in book.rows], "totals": book.totals(),
+                "printers": [{"id": p["id"], "name": p["name"], "color": p["color"], "spool": book.on_printer.get(p["id"])} for p in db.printers()]}
+
+    @app.post("/api/spools")
+    async def spools_add(body: dict = Body(...)):
+        sid = spool_errors(lambda: spools.add(body))
+        return spools.book().view(sid)
+
+    @app.get("/api/spools/{spool_id}")
+    async def spools_get(spool_id: int):
+        book = spools.book()
+        if spool_id not in book.rows:
+            raise HTTPException(404, "No such spool")
+        adjusts = [{"ts": a["ts"], "delta_g": a["delta_g"], "kind": a["kind"], "scale_g": a["scale_g"]} for a in book.adjusts.get(spool_id, [])]
+        return {"spool": book.view(spool_id), "prints": list(reversed(book.prints_of(spool_id))), "adjusts": adjusts,
+                "series": book.series(spool_id), "printers": [{"id": p["id"], "name": p["name"], "color": p["color"], "spool": book.on_printer.get(p["id"])} for p in db.printers()],
+                "totals": book.totals()}
+
+    @app.patch("/api/spools/{spool_id}")
+    async def spools_update(spool_id: int, body: dict = Body(...)):
+        spool_errors(lambda: spools.update(spool_id, body))
+        return spools.book().view(spool_id)
+
+    @app.delete("/api/spools/{spool_id}")
+    async def spools_delete(spool_id: int):
+        spool_errors(lambda: spools.delete(spool_id))
+        return {"ok": True}
+
+    @app.post("/api/spools/{spool_id}/load")
+    async def spools_load(spool_id: int, body: dict = Body(...)):
+        try:
+            printer_id = int(body.get("printer_id"))
+        except (TypeError, ValueError):
+            raise HTTPException(400, "Choose a printer")
+        spool_errors(lambda: spools.load(spool_id, printer_id))
+        return spools.book().view(spool_id)
+
+    @app.post("/api/spools/{spool_id}/unload")
+    async def spools_unload(spool_id: int):
+        spool_errors(lambda: spools.unload(spool_id))
+        return spools.book().view(spool_id)
+
+    @app.post("/api/spools/{spool_id}/weigh")
+    async def spools_weigh(spool_id: int, body: dict = Body(...)):
+        result = spool_errors(lambda: spools.weigh(spool_id, body))
+        return {**result, "spool": spools.book().view(spool_id)}
 
     @app.get("/api/fleet")
     async def fleet_summary(days: int = Query(30, ge=7, le=365)):

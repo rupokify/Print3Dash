@@ -43,6 +43,17 @@ const U = (() => {
     logout: "M9 4H5v16h4M16 8l4 4-4 4M20 12H9",
     user: "M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6",
     lock: "M5 11h14v10H5zM8 11V7a4 4 0 018 0v4",
+    spools: "M12 3a9 9 0 100 18 9 9 0 000-18zM12 9.5a2.5 2.5 0 100 5 2.5 2.5 0 000-5zM12 3v3.5M12 17.5V21M3 12h3.5M17.5 12H21",
+    scale: "M12 3v18M7 21h10M5 7h14M5 7l-3 7a3 3 0 006 0zM19 7l-3 7a3 3 0 006 0z",
+    tag: "M3 12V4h8l10 10-8 8zM7.5 8.5v.01",
+    swap: "M7 7h13l-4-4M17 17H4l4 4",
+    archive: "M3 5h18v4H3zM5 9v10h14V9M10 13h4",
+    unload: "M4 12h12M12 6l6 6-6 6M20 4v16",
+    warn: "M12 4l9 16H3zM12 10v4M12 17.5v.01",
+    info: "M12 8v.01M11 12h1v5h1M12 3a9 9 0 100 18 9 9 0 000-18z",
+    chev: "M6 9l6 6 6-6",
+    trend: "M3 17l6-6 4 4 8-9",
+    x: "M6 6l12 12M18 6L6 18",
   };
   const icon = (name, size = 18, sw = 1.8) =>
     `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[name] || ""}"/></svg>`;
@@ -383,5 +394,43 @@ const U = (() => {
     return esc(s).replace(/^(\s*)&quot;([^&]+?)&quot;:/gm, '$1<span class="k">$2</span>:');
   }
 
-  return { esc, icon, ib, h2, num, dur, hhmm, day, when, grams, mb, theme, thumbUrl, matColor, chip, spark, areaChart, donut, gauge, ring, heatmap, tempChart, columns, fanRing, meshMap, meshLegend, bedMap, prettyJson };
+
+  // ---- spools: a reel that empties as the filament is used, and the left-over-time step chart
+  let reelSeq = 0;
+  function reel(hex, frac, size = 84) {
+    const n = ++reelSeq, core = 17, fmax = 42;
+    frac = Math.max(0, Math.min(1, frac || 0));
+    const rf = frac > 0.004 ? Math.sqrt(core * core + frac * (fmax * fmax - core * core)) : 0;
+    let wind = "";
+    for (let r = core + 3; rf && r < rf - 1.2; r += 2.6) wind += `<circle cx="50" cy="50" r="${r.toFixed(1)}" fill="none" stroke="rgba(0,0,0,.16)" stroke-width=".7"/>`;
+    const fil = rf ? `<circle cx="50" cy="50" r="${rf.toFixed(1)}" fill="${hex}"/>${wind}<circle cx="50" cy="50" r="${rf.toFixed(1)}" fill="url(#rs${n})"/><circle cx="50" cy="50" r="${rf.toFixed(1)}" fill="none" stroke="rgba(128,128,128,.45)" stroke-width="1"/>` : "";
+    return `<svg width="${size}" height="${size}" viewBox="0 0 100 100" aria-hidden="true" style="flex:0 0 ${size}px"><defs><radialGradient id="rs${n}" cx=".32" cy=".28" r=".95"><stop offset="0" stop-color="#fff" stop-opacity=".30"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".26"/></radialGradient></defs>
+      <circle cx="50" cy="50" r="46" fill="var(--card2)" stroke="var(--plate)" stroke-width="2"/><circle cx="50" cy="50" r="43" fill="none" stroke="var(--line)" stroke-width="1" stroke-dasharray="2 4"/>${fil}
+      <circle cx="50" cy="50" r="${core}" fill="#C9A87A" stroke="rgba(0,0,0,.25)" stroke-width="1"/><circle cx="50" cy="50" r="${core - 3}" fill="none" stroke="rgba(0,0,0,.12)" stroke-width=".8"/><circle cx="50" cy="50" r="8" fill="var(--card)" stroke="var(--plate)" stroke-width="1.5"/></svg>`;
+  }
+
+  // the bar under a spool's amount: orange, amber when low, red when almost empty
+  const TONE_FILL = { ok: "linear-gradient(90deg,#FF6A1A,#FFA05C)", low: "linear-gradient(90deg,#E5A50A,#F5C451)", crit: "linear-gradient(90deg,#DC2626,#FF8A8A)", out: "var(--plate)" };
+  const toneBar = (frac, tone, h = 8) => `<div style="height:${h}px;border-radius:${h / 2}px;background:var(--card2);box-shadow:inset 0 1px 2px rgba(0,0,0,.18);overflow:hidden"><div style="width:${Math.max(0, Math.min(100, frac * 100)).toFixed(1)}%;height:100%;border-radius:${h / 2}px;background:${TONE_FILL[tone] || TONE_FILL.ok};box-shadow:inset 0 1px 0 rgba(255,255,255,.35)"></div></div>`;
+
+  function stepChart(series, max, nowTs) {
+    const W = 600, H = 250, L = 46, R = 14, T = 14, B = 30;
+    if (!series || !series.length) return "";
+    const t0 = series[0].t, t1 = Math.max(nowTs, series[series.length - 1].t, t0 + 3600);
+    const top = niceTop(Math.max(max || 0, ...series.map((p) => p.left)));
+    const X = (t) => L + ((t - t0) / (t1 - t0)) * (W - L - R), Y = (g) => T + (1 - Math.max(0, g) / top) * (H - T - B);
+    let path = `M${X(t0).toFixed(1)},${Y(series[0].left).toFixed(1)}`, prev = series[0].left;
+    series.slice(1).forEach((p) => { path += ` L${X(p.t).toFixed(1)},${Y(prev).toFixed(1)} L${X(p.t).toFixed(1)},${Y(p.left).toFixed(1)}`; prev = p.left; });
+    path += ` L${X(t1).toFixed(1)},${Y(prev).toFixed(1)}`;
+    const area = `${path} L${X(t1).toFixed(1)},${Y(0)} L${X(t0).toFixed(1)},${Y(0)} Z`;
+    const ticks = [0, 1, 2, 3, 4].map((i) => (top * i) / 4);
+    const grid = ticks.map((g, i) => `<line x1="${L}" x2="${W - R}" y1="${Y(g).toFixed(1)}" y2="${Y(g).toFixed(1)}" stroke="var(--line)" stroke-width="1"${i ? ' stroke-dasharray="3 4"' : ""}/><text x="${L - 8}" y="${(Y(g) + 4).toFixed(1)}" text-anchor="end" font-size="11" fill="var(--mut)" font-family="JetBrains Mono,monospace">${Math.round(g)}</text>`).join("");
+    const xl = [0, 0.25, 0.5, 0.75, 1].map((f, i) => `<text x="${X(t0 + f * (t1 - t0)).toFixed(1)}" y="${H - 8}" text-anchor="${i === 0 ? "start" : i === 4 ? "end" : "middle"}" font-size="11" fill="var(--mut)" font-family="JetBrains Mono,monospace">${day(t0 + f * (t1 - t0))}</text>`).join("");
+    const dia = series.filter((p) => p.kind === "weigh" || p.kind === "edit").map((p) => { const x = X(p.t), y = Y(p.left); return `<path d="M${x.toFixed(1)},${(y - 8).toFixed(1)} L${(x + 7).toFixed(1)},${y.toFixed(1)} L${x.toFixed(1)},${(y + 8).toFixed(1)} L${(x - 7).toFixed(1)},${y.toFixed(1)}Z" fill="var(--cyan)" stroke="var(--card)" stroke-width="2"><title>Weighed: ${Math.round(p.left)} g</title></path>`; }).join("");
+    const gid = `st${++reelSeq}`;
+    return `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block;max-width:100%" role="img" aria-label="Filament left on this spool over time"><defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF7A2F" stop-opacity=".34"/><stop offset="1" stop-color="#FF7A2F" stop-opacity=".02"/></linearGradient></defs>${grid}${xl}<path d="${area}" fill="url(#${gid})"/><path d="${path}" fill="none" stroke="var(--acc)" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>${dia}<circle cx="${X(t1).toFixed(1)}" cy="${Y(prev).toFixed(1)}" r="5" fill="var(--acc)" stroke="var(--card)" stroke-width="2.5"/></svg>`;
+  }
+  function niceTop(v) { const steps = [100, 250, 500, 1000, 1500, 2000, 3000, 5000, 10000, 20000]; return steps.find((s) => s >= v) || Math.ceil(v / 1000) * 1000; }
+
+  return { reel, toneBar, stepChart, esc, icon, ib, h2, num, dur, hhmm, day, when, grams, mb, theme, thumbUrl, matColor, chip, spark, areaChart, donut, gauge, ring, heatmap, tempChart, columns, fanRing, meshMap, meshLegend, bedMap, prettyJson };
 })();
