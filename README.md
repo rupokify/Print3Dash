@@ -1,7 +1,7 @@
 # Print3Dash
 
-A local, read-only dashboard for 3D printers that run **Klipper with Moonraker**. It was built for, and has only been
-tested on, a **Qidi Plus 5**. See [Supported printers](#supported-printers) to check whether yours will work.
+A local, read-only dashboard for 3D printers that run **Klipper with Moonraker**. It was built on a **Qidi Plus 5**, and a user has
+confirmed it works on a **Qidi Q1 Pro**. See [Supported printers](#supported-printers) to check whether yours will work.
 It shows each print, how much filament it used, live temperatures and the camera, and the printer's
 details (fans, sensors, bed mesh, files, timelapses).
 
@@ -26,8 +26,8 @@ port, for example `192.168.1.50:4408`.
 
 | | Printers |
 |---|---|
-| **Tested** | Qidi Plus 5 |
-| **Expected to work, not tested** | Other Qidi printers on QIDI's Klipper-based firmware (for example Plus 4, Q1 Pro, X-Max 3, X-Plus 3). Printers that ship with Moonraker, such as the Sovol SV08. Printers you have set up yourself with Klipper and Moonraker, such as Voron and RatRig builds. |
+| **Tested** | Qidi Plus 5 (built and tested on it), Qidi Q1 Pro (confirmed working by a user) |
+| **Expected to work, not tested** | Other Qidi printers on QIDI's Klipper-based firmware (for example Plus 4, X-Max 3, X-Plus 3). Printers that ship with Moonraker, such as the Sovol SV08. Printers you have set up yourself with Klipper and Moonraker, such as Voron and RatRig builds. |
 | **May work, depends on the firmware** | Printers that offer Klipper as an option or in a modified firmware (for example some Creality K1 and Elegoo Neptune 4 setups). Check with the quick test above. |
 | **Not supported** | **Bambu Lab printers (X1, P1, A1 and so on):** they use their own protocol, not Moonraker. **Prusa printers** (PrusaLink). **OctoPrint-only** setups. **Printers on Marlin firmware** without Moonraker (many stock Ender-style printers). Printers that only work through their maker's cloud app. |
 
