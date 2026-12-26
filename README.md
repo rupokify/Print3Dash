@@ -53,6 +53,10 @@ Screenshots use sample data from pretend printers, not real prints.
 |---|---|
 | ![The prints table, sorted by filament used](docs/screenshots/prints.png) | ![Edit, recolour or remove a printer](docs/screenshots/manage-printers.png) |
 
+| Spools | One spool |
+|---|---|
+| ![Every spool, how much is left, and which printer it is on](docs/screenshots/spools.png) | ![One spool: what is left, the prints that came off it, weigh and correct](docs/screenshots/spool-detail.png) |
+
 Dark mode and phone layouts:
 
 | Dark | Phone |
