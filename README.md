@@ -1,5 +1,7 @@
 # LayerDeck
 
+**[Website](https://rupokify.github.io/LayerDeck/)** · [Wiki](https://github.com/rupokify/LayerDeck/wiki) · [Releases](https://github.com/rupokify/LayerDeck/releases)
+
 A local, read-only dashboard for 3D printers that run **Klipper with Moonraker**. It was built on a **Qidi Plus 5**. See [Supported printers](#supported-printers) to check whether yours will work.
 It shows each print, how much filament it used, live temperatures and the camera, and the printer's
 details (fans, sensors, bed mesh, files, timelapses).
