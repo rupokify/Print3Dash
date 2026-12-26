@@ -16,7 +16,7 @@ from .config import Settings, normalise_printer
 from .db import Database, job_from_history
 from .moonraker import Moonraker, MoonrakerError
 
-log = logging.getLogger("print3dash")
+log = logging.getLogger("layerdeck")
 
 LIVE_OBJECTS = [
     "print_stats", "extruder", "heater_bed", "heater_generic chamber",

@@ -56,11 +56,11 @@ jobs:
           context: .
           platforms: linux/amd64
           load: true
-          tags: print3dash:smoke
+          tags: layerdeck:smoke
           cache-from: type=gha
       - name: Smoke test
         run: |
-          docker run -d --name smoke -p 8080:8080 print3dash:smoke
+          docker run -d --name smoke -p 8080:8080 layerdeck:smoke
           for i in $(seq 1 30); do
             if curl -fsS http://localhost:8080/api/health; then echo; exit 0; fi
             sleep 1

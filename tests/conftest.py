@@ -1,9 +1,9 @@
 import httpx
 import pytest
 
-from print3dash.config import Settings
-from print3dash.db import Database
-from print3dash.moonraker import Moonraker, MoonrakerError
+from layerdeck.config import Settings
+from layerdeck.db import Database
+from layerdeck.moonraker import Moonraker, MoonrakerError
 
 
 @pytest.fixture

@@ -1,6 +1,6 @@
 /* Pages for one printer: overview, prints, print detail and Advanced. */
 (() => {
-  const { state, $, api, papi, send, money, every, go, cur, stopCamera } = P3D;
+  const { state, $, api, papi, send, money, every, go, cur, stopCamera } = LD;
   const { esc, icon, h2, num, dur, hhmm, when, grams, mb, matColor, chip } = U;
   const thumb = (rel, pid) => U.thumbUrl(rel, pid);
   const cleanName = (f) => (f || "").replace(/\.gcode\.3mf$|\.3mf$|\.gcode$/i, "");
@@ -60,7 +60,7 @@
         <div style="font-family:'Bricolage Grotesque',system-ui,sans-serif;font-size:28px;font-weight:600;line-height:1.1">Nothing printing</div>
         ${lp ? `<div class="grid-auto"><div class="tile" style="grid-column:span 2"><div class="k">Last print · ${when(lp.start)}</div><div class="v ellipsis">${esc(lp.name)}</div></div><div class="tile"><div class="k">Result</div><div class="v">${chip(lp.group)}</div></div><div class="tile"><div class="k">Filament</div><div class="v mono">${num(lp.grams)} g</div></div></div>` : ""}`;
     }
-    $("#live-info").innerHTML = info + (lv.connected ? P3D.spoolStrip(lv) : "");
+    $("#live-info").innerHTML = info + (lv.connected ? LD.spoolStrip(lv) : "");
 
     const n = lv.nozzle || {}, b = lv.bed || {}, c = lv.chamber || {};
     const t = (v) => (v == null ? "–" : `${Math.round(v)}°`);
@@ -110,7 +110,7 @@
     state.hooks.live = renderLive;
     state.hooks.printers = importBanner;
     importBanner();
-    P3D.pollLive();
+    LD.pollLive();
     await loadOverview();
     every(loadOverview, 60000);
   }
@@ -227,10 +227,10 @@
       .map(([k, v]) => `<div class="kv"><span>${k}</span><span class="mono" style="text-align:right;overflow-wrap:anywhere">${esc(v)}</span></div>`).join("");
     $("#main").innerHTML = `<a href="#/p/${pid}/prints" style="display:inline-flex;align-items:center;gap:8px;font-weight:500;text-decoration:none">${icon("back", 16, 2)}Back to prints</a>
       <header class="head"><div style="display:flex;flex-direction:column;gap:8px"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">${chip(p.group)}${state.printers.length > 1 ? `<span class="pill" style="padding:4px 12px"><span class="tag-dot" style="background:${esc(d.printer.color)}"></span>${esc(d.printer.name)}</span>` : ""}<span class="muted" style="font-size:12px">${when(p.start)} → ${p.end ? hhmm(p.end) : "now"} · ${esc(p.material)}</span>${!rec && p.group !== "printing" ? `<span class="chip cancelled" style="border-style:dashed">History only · not recorded</span>` : ""}</div><h1 style="overflow-wrap:anywhere">${esc(p.name)}</h1></div></header>
-      <section class="row">${stage}${stats}</section>${charts}${P3D.spoolCard(d, pid)}${lapCard}
+      <section class="row">${stage}${stats}</section>${charts}${LD.spoolCard(d, pid)}${lapCard}
       <section class="row"><div class="card" style="flex:1 1 380px;display:flex;flex-direction:column;gap:12px">${h2("file", "Job details")}${details}</div>
         <div class="card" style="flex:1 1 380px;display:flex;flex-direction:column;gap:12px">${h2("list", "Event log", "b")}<div style="display:flex;flex-direction:column;gap:20px;padding-left:20px;border-left:2px solid var(--line)">${events}</div></div></section>`;
-    P3D.wireSpoolCard(d, pid, id, () => P3D.route());
+    LD.wireSpoolCard(d, pid, id, () => LD.route());
   }
 
   // ---------------------------------------------------------------- advanced
@@ -337,7 +337,7 @@
     sel.onchange = () => { if (sel.value === "__other") { wrap.hidden = false; other.focus(); } else save(); };
     other.onchange = save; price.onchange = save;
   }
-  P3D.costControls = costControls; P3D.wireCost = wireCost;
+  LD.costControls = costControls; LD.wireCost = wireCost;
 
   function renderRecCard(rec) {
     const el = $("#rec-card");
@@ -350,7 +350,7 @@
         <button type="button" class="choice ${on ? "on" : ""}" data-rec="1"><span style="font-weight:600">🔴 Record during prints ${on ? `<span class="chip printing" style="margin-left:6px">Active</span>` : ""}</span><span class="muted" style="font-size:12px">One sample every ${rec.record_interval} s while printing, about 40 KB per print.</span></button></div>`;
     el.querySelectorAll("[data-rec]").forEach((b) => (b.onclick = async () => {
       await send("PATCH", `/api/printers/${state.pid}`, { record: b.dataset.rec === "1" });
-      await P3D.refreshPrinters();
+      await LD.refreshPrinters();
       renderRecCard({ ...rec, record: b.dataset.rec === "1" });
     }));
     wireCost(el);
@@ -380,7 +380,7 @@
       if (opts.withRecord) body.record = q(".pf-rec").checked;
       try {
         const card = await send("PATCH", `/api/printers/${p.id}`, body);
-        await P3D.refreshPrinters();
+        await LD.refreshPrinters();
         msg.style.color = "var(--good)"; msg.textContent = body.address !== p.address ? "Saved. Reconnecting to the new address…" : "Saved.";
         p = { ...p, ...body };
         if (opts.onSaved) opts.onSaved(card);
@@ -392,9 +392,9 @@
       q(".rm-no").onclick = () => printerEditor(el, p, opts);
       q(".rm-go").onclick = async () => {
         await api(`/api/printers/${p.id}`, { method: "DELETE" });
-        await P3D.refreshPrinters();
+        await LD.refreshPrinters();
         if (state.lastPid === p.id) state.lastPid = null;
-        try { if (localStorage.getItem("p3d-last") === String(p.id)) localStorage.removeItem("p3d-last"); } catch (e) { /* ignore */ }
+        try { if (localStorage.getItem("ld-last") === String(p.id)) localStorage.removeItem("ld-last"); } catch (e) { /* ignore */ }
         if (opts.onRemoved) await opts.onRemoved(p); else { state.pid = null; go("#/"); }
       };
     };
@@ -438,7 +438,7 @@
     load(first);
   }
 
-  Object.assign(P3D.pages, { overview, prints, print, advanced });
-  P3D.renderPrintsTable = renderPrintsTable;
-  P3D.printerEditor = printerEditor;
+  Object.assign(LD.pages, { overview, prints, print, advanced });
+  LD.renderPrintsTable = renderPrintsTable;
+  LD.printerEditor = printerEditor;
 })();

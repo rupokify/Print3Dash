@@ -6,9 +6,9 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from print3dash.api import create_app
-from print3dash.db import job_from_history
-from print3dash.spoolman import norm_url
+from layerdeck.api import create_app
+from layerdeck.db import job_from_history
+from layerdeck.spoolman import norm_url
 
 from conftest import FakeMoonraker, history_item
 
@@ -239,7 +239,7 @@ def test_the_running_print_is_taken_off_on_screen_but_not_sent_until_it_ends(set
     db.upsert_jobs(pid, [job_from_history(history_item("000009", "big.gcode.3mf", status="in_progress", start=time.time() - 600, used=1000.0, est_len=4200.0, est_w=12.52))])
     app.state.spools.changed()
     hub = app.state.fleet.hubs[pid]
-    from print3dash.hub import normalise_live
+    from layerdeck.hub import normalise_live
     hub.connected, hub.live_ts = True, time.time()
     hub.live = normalise_live({"print_stats": {"state": "printing", "filename": "big.gcode.3mf", "print_duration": 600, "filament_used": 1000.0, "info": {"current_layer": 5, "total_layer": 50}},
                                "virtual_sdcard": {"progress": 0.1}, "extruder": {"temperature": 250, "target": 250}, "heater_bed": {"temperature": 80, "target": 80}})

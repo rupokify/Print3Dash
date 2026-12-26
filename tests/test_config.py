@@ -1,6 +1,6 @@
 import pytest
 
-from print3dash.config import normalise_printer
+from layerdeck.config import normalise_printer
 
 
 @pytest.mark.parametrize("value,moon,web", [

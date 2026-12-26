@@ -1,13 +1,13 @@
 name: Printer report
-description: Tell us whether Print3Dash works with your printer (a success or a failure, both help)
+description: Tell us whether LayerDeck works with your printer (a success or a failure, both help)
 title: "Printer report: <printer model>"
 labels: ["printer report"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thank you for trying Print3Dash. Only the Qidi Plus 5 is confirmed so far, so every report helps, **including "it didn't work"**.
-        Confirmed printers are added to the [supported printers list](https://github.com/rupokify/Print3Dash#supported-printers) and the [wiki](https://github.com/rupokify/Print3Dash/wiki/Printer-compatibility).
+        Thank you for trying LayerDeck. Only the Qidi Plus 5 is confirmed so far, so every report helps, **including "it didn't work"**.
+        Confirmed printers are added to the [supported printers list](https://github.com/rupokify/LayerDeck#supported-printers) and the [wiki](https://github.com/rupokify/LayerDeck/wiki/Printer-compatibility).
 
         **Please don't post your IP address, serial number or any password.**
   - type: input
@@ -27,8 +27,8 @@ body:
   - type: input
     id: version
     attributes:
-      label: Print3Dash version
-      description: The number after `ghcr.io/rupokify/print3dash:`, or open `/api/health` on your dashboard.
+      label: LayerDeck version
+      description: The number after `ghcr.io/rupokify/layerdeck:`, or open `/api/health` on your dashboard.
       placeholder: "e.g. 0.1.3"
     validations:
       required: true

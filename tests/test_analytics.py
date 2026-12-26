@@ -1,8 +1,8 @@
 from datetime import datetime
 
-from print3dash.analytics import (actual_grams, build_overview, build_prints, clean_name, downsample, heaviest,
+from layerdeck.analytics import (actual_grams, build_overview, build_prints, clean_name, downsample, heaviest,
                                   layer_ranges, material, status_group)
-from print3dash.db import job_from_history
+from layerdeck.db import job_from_history
 
 from conftest import history_item
 
@@ -95,7 +95,7 @@ def _lap(name, modified):
 
 
 def test_timelapse_matches_the_print_by_file_name_and_end_time():
-    from print3dash.analytics import match_timelapse
+    from layerdeck.analytics import match_timelapse
     job = {"filename": "vase.gcode.3mf", "end_time": 10_000.0}
     right = _lap("timelapse_vase.gcode.3mf_20261224_1307.mp4", 10_060.0)
     assert match_timelapse(job, [right]) is right

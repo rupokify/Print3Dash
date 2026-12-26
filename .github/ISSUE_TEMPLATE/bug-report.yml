@@ -1,11 +1,11 @@
 name: Bug report
-description: Something in Print3Dash doesn't work as it should
+description: Something in LayerDeck doesn't work as it should
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        Please check the [Troubleshooting page](https://github.com/rupokify/Print3Dash/wiki/Troubleshooting) first. **Please don't post your IP address, serial number or any password.**
+        Please check the [Troubleshooting page](https://github.com/rupokify/LayerDeck/wiki/Troubleshooting) first. **Please don't post your IP address, serial number or any password.**
   - type: textarea
     id: what
     attributes:
@@ -22,8 +22,8 @@ body:
   - type: input
     id: version
     attributes:
-      label: Print3Dash version
-      description: The number after `ghcr.io/rupokify/print3dash:`, or open `/api/health` on your dashboard.
+      label: LayerDeck version
+      description: The number after `ghcr.io/rupokify/layerdeck:`, or open `/api/health` on your dashboard.
     validations:
       required: true
   - type: input
@@ -50,7 +50,7 @@ body:
     id: logs
     attributes:
       label: Logs, if you have them
-      description: For Docker, `docker logs print3dash`. Remove any private details first.
+      description: For Docker, `docker logs layerdeck`. Remove any private details first.
       render: shell
     validations:
       required: false

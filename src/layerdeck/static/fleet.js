@@ -1,6 +1,6 @@
 /* All printers, adding a printer, and the first-run flow (welcome, then the import progress screen). */
 (() => {
-  const { state, $, api, send, money, every, go, standalone, ensureShell, BRAND } = P3D;
+  const { state, $, api, send, money, every, go, standalone, ensureShell, BRAND } = LD;
   const { esc, icon, h2, num, dur, hhmm, when, grams } = U;
   const thumb = (rel, pid) => U.thumbUrl(rel, pid);
   const COLORS = ["#FF7A2F", "#12B5A2", "#4361EE", "#C94DAB", "#E5A50A", "#7A8699"];
@@ -45,7 +45,7 @@
       <div style="display:flex;align-items:center;gap:10px;min-width:0"><span style="width:12px;height:12px;border-radius:6px;background:${esc(p.color)};flex:0 0 12px"></span>
         <div style="min-width:0;flex:1"><div style="font-family:'Bricolage Grotesque',system-ui,sans-serif;font-size:19px;font-weight:600;line-height:1.1" class="ellipsis"><a class="cardlink" href="#/p/${p.id}">${esc(p.name)}</a></div><div class="mono muted ellipsis" style="font-size:11px">${esc(p.address)}</div></div>
         <span style="padding:5px 11px;border-radius:999px;font-size:12px;font-weight:600;background:${bg};color:${fg};white-space:nowrap">${label}</span>
-        <a class="editbtn" href="#/printers/${p.id}" aria-label="Edit ${esc(p.name)}" title="Edit ${esc(p.name)}">${icon("edit", 16, 2)}</a></div>${body}${P3D.spoolRow(p)}</div>`;
+        <a class="editbtn" href="#/printers/${p.id}" aria-label="Edit ${esc(p.name)}" title="Edit ${esc(p.name)}">${icon("edit", 16, 2)}</a></div>${body}${LD.spoolRow(p)}</div>`;
   }
 
   function renderCards() {
@@ -87,7 +87,7 @@
       <section class="row"><div class="card" style="flex:1 1 300px;display:flex;flex-direction:column;gap:16px"><div class="between">${h2("layers", "Filament by printer", "c")}<span class="mono muted" style="font-size:12px">${f.days} days</span></div>${usage}</div>
       <div class="card" id="recent" style="flex:3 1 620px"></div></section>`;
     state.q.printer = "";
-    await P3D.renderPrintsTable($("#recent"), 8, { all: true, link: true });
+    await LD.renderPrintsTable($("#recent"), 8, { all: true, link: true });
   }
 
   // ---------------------------------------------------------------- add a printer (shared by the welcome step)
@@ -138,7 +138,7 @@
       $("#padd").disabled = true;
       try {
         const p = await send("POST", "/api/printers", { name: $("#pn").value, address: addr, color, record: $("#prec").checked });
-        await P3D.refreshPrinters();
+        await LD.refreshPrinters();
         go(`#/import/${p.id}`);
       } catch (err) { showErr(err.message); $("#padd").disabled = false; }
     };
@@ -146,7 +146,7 @@
   }
 
   async function add() {
-    $("#main").innerHTML = `<header class="head"><div><h1>Add a printer</h1><div class="muted">Any printer that runs Klipper with Moonraker works, including Qidi's Plus 4, Plus 5, Q1 Pro and X-Max 3. Print3Dash only reads from it.</div></div></header>
+    $("#main").innerHTML = `<header class="head"><div><h1>Add a printer</h1><div class="muted">Any printer that runs Klipper with Moonraker works, including Qidi's Plus 4, Plus 5, Q1 Pro and X-Max 3. LayerDeck only reads from it.</div></div></header>
       <section class="card" style="max-width:560px">${formHtml(false)}</section>`;
     wireForm(false);
   }
@@ -154,9 +154,9 @@
   async function welcome() {
     if (state.printers.length) return go("#/");
     state.pid = null; state.page = "welcome";
-    standalone(`<div class="onb">${`<div class="brand">${BRAND("lg3")}Print3Dash</div>`}${stepper(2)}
+    standalone(`<div class="onb">${`<div class="brand">${BRAND("lg3")}LayerDeck</div>`}${stepper(2)}
       <div class="card" style="width:100%;max-width:540px;padding:32px;border-radius:24px;display:flex;flex-direction:column;gap:16px">
-        <div><h1 style="font-size:30px">Welcome 👋 Let's connect your printer</h1><div class="muted" style="margin-top:8px;line-height:1.55">Print3Dash only reads from your printer. It never changes anything on it. You can add more printers later.</div></div>
+        <div><h1 style="font-size:30px">Welcome 👋 Let's connect your printer</h1><div class="muted" style="margin-top:8px;line-height:1.55">LayerDeck only reads from your printer. It never changes anything on it. You can add more printers later.</div></div>
         ${formHtml(true)}
         <div class="muted" style="font-size:12px;line-height:1.5">Recording of temperature curves is off. You can turn it on later under Advanced.</div></div></div>`);
     wireForm(true);
@@ -171,11 +171,11 @@
   const VASE = "M100 222 C88 190 90 160 108 140 C120 126 120 110 112 92 L188 92 C180 110 180 126 192 140 C210 160 212 190 200 222 C180 236 120 236 100 222Z";
 
   async function importing(id) {
-    const printer = P3D.printerById(id);
+    const printer = LD.printerById(id);
     if (!printer) return go("#/");
     state.pid = null; state.page = "import";
     const first = state.printers.length === 1;
-    standalone(`<div class="onb"><div class="brand">${BRAND("lg4")}Print3Dash</div>${first ? stepper(3) : ""}
+    standalone(`<div class="onb"><div class="brand">${BRAND("lg4")}LayerDeck</div>${first ? stepper(3) : ""}
       <div class="impcard" id="impcard">
         <div class="between" style="align-items:center"><div class="pill" style="color:var(--text)"><span class="tag-dot" style="background:${esc(printer.color)};width:10px;height:10px"></span><strong>${esc(printer.name)}</strong><span class="mono muted" style="font-size:12px">${esc(printer.address)}</span></div><span id="i-eta" style="padding:6px 12px;border-radius:999px;font-size:12px;font-weight:600"></span></div>
         <div class="impgrid">
@@ -196,7 +196,7 @@
           <div style="flex:1 1 360px;min-width:0;display:flex;flex-direction:column;gap:16px"><div id="i-counters" class="grid3"></div><div id="i-right" style="flex:1;display:flex;flex-direction:column"></div></div></div>
         <div id="i-foot" class="impfoot"><div class="muted" style="display:flex;gap:8px;align-items:center;min-width:0;flex:1 1 320px;font-size:13px">💡 <span id="i-tip">${esc(TIPS[0])}</span></div><button class="btn" id="i-now" type="button">Open dashboard now</button></div></div></div>`);
 
-    const dash = () => go(printer && P3D.printerById(id) ? `#/p/${id}` : "#/");
+    const dash = () => go(printer && LD.printerById(id) ? `#/p/${id}` : "#/");
     $("#i-now").onclick = dash;
     let tip = 0, lastKey = {}, lastTop = null, summary = null;
     every(() => { tip = (tip + 1) % TIPS.length; const el = $("#i-tip"); if (el) el.textContent = TIPS[tip]; }, 6000);
@@ -270,7 +270,7 @@
       } else if (rk !== lastKey.rk) {
         lastKey.rk = rk; lastKey.feed = null;
         if (stage === "early") {
-          right.innerHTML = `<div style="flex:1;padding:22px;border-radius:20px;background:var(--card);border:2px dashed var(--line);display:flex;flex-direction:column;gap:10px;align-items:center;justify-content:center;text-align:center;color:var(--mut)"><div style="font-size:30px">🧵</div><div style="font-weight:600;color:var(--text)">Your first prints will appear here</div><div style="font-size:13px;line-height:1.5;max-width:300px">Print3Dash starts with the most recent print and works back through your history.</div></div>`;
+          right.innerHTML = `<div style="flex:1;padding:22px;border-radius:20px;background:var(--card);border:2px dashed var(--line);display:flex;flex-direction:column;gap:10px;align-items:center;justify-content:center;text-align:center;color:var(--mut)"><div style="font-size:30px">🧵</div><div style="font-weight:600;color:var(--text)">Your first prints will appear here</div><div style="font-size:13px;line-height:1.5;max-width:300px">LayerDeck starts with the most recent print and works back through your history.</div></div>`;
         } else {
           right.innerHTML = `<div id="i-done" style="flex:1;padding:22px;border-radius:20px;background:var(--card);border:1px solid var(--line);display:flex;flex-direction:column;gap:12px;justify-content:center"><div style="font-family:'Bricolage Grotesque',system-ui,sans-serif;font-size:22px;font-weight:600">🎉 Your dashboard is ready</div><div class="muted" style="line-height:1.55;font-size:13px">${p.found} print${p.found === 1 ? "" : "s"}${p.oldest ? ` from ${U.day(p.oldest)} to ${U.day(p.newest)}` : ""}, ${kg} of filament. From now on it updates itself.</div><div id="i-sum" class="grid3"></div><button class="btn primary" id="i-open" type="button" style="align-self:flex-start;padding:14px 24px">Open dashboard →</button></div>`;
           $("#i-open").onclick = dash;
@@ -319,9 +319,9 @@
       <a class="btn primary" href="#/add" style="border-radius:999px">+ Add printer</a></header><section class="card" id="mlist" style="display:flex;flex-direction:column;gap:12px"></section>
       <section class="card" id="spool-card" style="display:flex;flex-direction:column;gap:14px"></section>
       <section class="card" id="cost-card" style="display:flex;flex-direction:column;gap:12px"></section>`;
-    P3D.spoolSourceCard($("#spool-card")).catch(() => { $("#spool-card").remove(); });
-    $("#cost-card").innerHTML = `${h2("coin", "Currency and price", "c")}<div class="muted" style="line-height:1.55;max-width:620px">Used for what each print cost and for the value of your spools, on every printer. A spool's own price is used first when you have given it one. The default price per kg is used for everything else.</div>${P3D.costControls()}`;
-    P3D.wireCost($("#cost-card"));
+    LD.spoolSourceCard($("#spool-card")).catch(() => { $("#spool-card").remove(); });
+    $("#cost-card").innerHTML = `${h2("coin", "Currency and price", "c")}<div class="muted" style="line-height:1.55;max-width:620px">Used for what each print cost and for the value of your spools, on every printer. A spool's own price is used first when you have given it one. The default price per kg is used for everything else.</div>${LD.costControls()}`;
+    LD.wireCost($("#cost-card"));
     const list = $("#mlist");
     const render = () => {
       list.innerHTML = state.printers.map((p) => `<div class="mrow" data-row="${p.id}"><div class="mhead">${headHtml(p)}</div><div class="meditor" hidden></div></div>`).join("")
@@ -332,16 +332,16 @@
       r.classList.remove("open"); r.querySelector(".meditor").hidden = true; r.querySelector(".mbtn").setAttribute("aria-expanded", "false");
     });
     const openRow = (id) => {
-      const row = list.querySelector(`[data-row="${id}"]`), p = P3D.printerById(id);
+      const row = list.querySelector(`[data-row="${id}"]`), p = LD.printerById(id);
       if (!row || !p) return;
       closeAll();
       row.classList.add("open");
       const ed = row.querySelector(".meditor");
       ed.hidden = false;
       row.querySelector(".mbtn").setAttribute("aria-expanded", "true");
-      P3D.printerEditor(ed, p, {
+      LD.printerEditor(ed, p, {
         withRecord: true, title: `Edit ${p.name}`,
-        onSaved: () => { const q = P3D.printerById(id); if (q) row.querySelector(".mhead").innerHTML = headHtml(q); row.querySelector(".mbtn").setAttribute("aria-expanded", "true"); },
+        onSaved: () => { const q = LD.printerById(id); if (q) row.querySelector(".mhead").innerHTML = headHtml(q); row.querySelector(".mbtn").setAttribute("aria-expanded", "true"); },
         onRemoved: async () => { if (!state.printers.length) return go("#/"); render(); },
       });
       row.scrollIntoView({ block: "nearest", behavior: "smooth" });
@@ -364,5 +364,5 @@
     if (openId) openRow(openId);
   }
 
-  Object.assign(P3D.pages, { fleet, add, welcome, importing, manage });
+  Object.assign(LD.pages, { fleet, add, welcome, importing, manage });
 })();

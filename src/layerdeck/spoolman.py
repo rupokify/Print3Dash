@@ -1,12 +1,12 @@
-"""Spoolman mode: Spoolman keeps the spools and how much is left; Print3Dash keeps the prints.
+"""Spoolman mode: Spoolman keeps the spools and how much is left; LayerDeck keeps the prints.
 
 One mode at a time. When Spoolman is the home of the spools:
   * Spoolman owns the inventory (spools, filaments, vendors, price) and the remaining weight.
-  * Print3Dash reads those, remembers which spool is on which printer, and which spool each print came off.
+  * LayerDeck reads those, remembers which spool is on which printer, and which spool each print came off.
   * The "on which printer" state is shared through the spool's *location* in Spoolman: a spool whose location is a
-    printer's name is on that printer. Loading or unloading in Print3Dash writes the location; changing it in
+    printer's name is on that printer. Loading or unloading in LayerDeck writes the location; changing it in
     Spoolman is noticed within a few seconds. Unloading puts the spool back where it was, or on the storage shelf.
-  * When a print ends, Print3Dash tells Spoolman how many grams it used, exactly once (a ledger of what was sent),
+  * When a print ends, LayerDeck tells Spoolman how many grams it used, exactly once (a ledger of what was sent),
     unless that printer's Moonraker already reports to Spoolman, in which case it stays out of the way.
 The printers themselves are still only ever read.
 """
@@ -24,7 +24,7 @@ import httpx
 from .analytics import DENSITY, actual_grams
 from .spools import Book, ManagedElsewhere, SpoolError, Spools
 
-log = logging.getLogger("print3dash.spoolman")
+log = logging.getLogger("layerdeck.spoolman")
 API = "/api/v1"
 
 
@@ -79,7 +79,7 @@ def remaining_of(s: dict) -> float:
 
 
 class SmBook(Book):
-    """The same picture as Book, but the amounts come from Spoolman. What Print3Dash has seen but not yet told
+    """The same picture as Book, but the amounts come from Spoolman. What LayerDeck has seen but not yet told
     Spoolman about (the print running now, prints waiting to be sent) is taken off on screen so the numbers stay honest."""
 
     def __init__(self, remote, loads, overrides, jobs, printers, now, default_per_kg, reported, url):

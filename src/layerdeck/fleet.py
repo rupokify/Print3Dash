@@ -14,7 +14,7 @@ from .db import Database
 from .hub import Hub
 from .moonraker import Moonraker, MoonrakerError
 
-log = logging.getLogger("print3dash")
+log = logging.getLogger("layerdeck")
 MAX_PRINTERS = 24
 
 
@@ -35,7 +35,7 @@ class Fleet:
         return Hub(self.settings, self.db, row, mr)
 
     def seed_from_environment(self) -> None:
-        """PRINT3DASH_PRINTER sets up the first printer, so Docker users can skip the welcome screen."""
+        """LAYERDECK_PRINTER sets up the first printer, so Docker users can skip the welcome screen."""
         addr = self.settings.printer.strip()
         if not addr:
             return

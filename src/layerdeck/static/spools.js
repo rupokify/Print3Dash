@@ -3,7 +3,7 @@
    Also the pieces other pages use: the spool card on a print, the strip on the live card and the row on a printer card.
    Everything here is the app's own bookkeeping. Nothing is ever sent to a printer. */
 (() => {
-  const { state, $, api, send, money, every, go } = P3D;
+  const { state, $, api, send, money, every, go } = LD;
   const { esc, icon, h2, num, when } = U;
   const thumb = (rel, pid) => U.thumbUrl(rel, pid);
 
@@ -116,7 +116,7 @@
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">${chips}<span class="muted" style="margin-left:auto;font-size:13px">Loaded first, then by most left</span></div>
         ${pick.length ? `<div class="spgrid">${pick.map(spoolCard).join("")}</div>` : `<div class="empty">Nothing here.</div>`}
       </section>
-      ${d.mode === "spoolman" ? `<div class="muted" style="font-size:12px;line-height:1.6;padding:2px 4px">These spools live in Spoolman${d.spoolman.version ? ` ${esc(d.spoolman.version)}` : ""}. Add, edit, weigh, archive and delete them there. Print3Dash tells Spoolman how much each finished print used, and sets a spool's location to the printer's name when you load it. Nothing is sent to a printer.</div>` : `<div class="muted" style="font-size:12px;line-height:1.6;padding:2px 4px">Amounts are the printer's own filament counts added up, so they can be a few percent off. Weigh a spool on a scale and use <strong style="color:var(--text)">Weigh and correct</strong> to fix it. Nothing here is sent to a printer.</div>`}`;
+      ${d.mode === "spoolman" ? `<div class="muted" style="font-size:12px;line-height:1.6;padding:2px 4px">These spools live in Spoolman${d.spoolman.version ? ` ${esc(d.spoolman.version)}` : ""}. Add, edit, weigh, archive and delete them there. LayerDeck tells Spoolman how much each finished print used, and sets a spool's location to the printer's name when you load it. Nothing is sent to a printer.</div>` : `<div class="muted" style="font-size:12px;line-height:1.6;padding:2px 4px">Amounts are the printer's own filament counts added up, so they can be a few percent off. Weigh a spool on a scale and use <strong style="color:var(--text)">Weigh and correct</strong> to fix it. Nothing here is sent to a printer.</div>`}`;
   }
 
   function emptyHtml() {
@@ -124,7 +124,7 @@
     return `<header class="head"><div><h1>Spools</h1><div class="muted">Know how much filament you have left</div></div></header>
       <section class="card" style="padding:44px 28px;display:flex;flex-direction:column;align-items:center;gap:18px;text-align:center">
         <div style="display:flex;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap">${U.reel("#F2711C", 0.8, 104)}${U.reel("#3558D6", 0.45, 104)}${U.reel("#3DA35D", 0.15, 104)}</div>
-        <div style="max-width:520px;display:flex;flex-direction:column;gap:8px"><div style="font-family:'Bricolage Grotesque',system-ui,sans-serif;font-size:26px;font-weight:700">No spools yet</div><div class="muted" style="line-height:1.6">Add the spools you own. Print3Dash already knows how much filament each print used, so it can keep count of what is left on every spool.</div></div>
+        <div style="max-width:520px;display:flex;flex-direction:column;gap:8px"><div style="font-family:'Bricolage Grotesque',system-ui,sans-serif;font-size:26px;font-weight:700">No spools yet</div><div class="muted" style="line-height:1.6">Add the spools you own. LayerDeck already knows how much filament each print used, so it can keep count of what is left on every spool.</div></div>
         <a class="btn primary" href="#/spools/new" style="border-radius:999px;padding:13px 24px">${icon("plus", 16, 2.4)}Add your first spool</a>
         <div class="muted" style="font-size:12px">Nothing is sent to your printers. The spools live only in this app.</div></section>
       <section class="spkpis" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr))">${step(1, "Add a spool", "Type the brand, material, colour, what it weighs and what you paid. It takes half a minute.")}${step(2, "Say which printer it is on", "Tap Load on a printer. Swap it when you change filament.")}${step(3, "Print as normal", "Every print that finishes is taken off the spool that was loaded. You see what is left, in total and per spool.")}</section>
@@ -407,8 +407,8 @@
       el.innerHTML = `${h2("spool", "Where do spools live?", "p")}
         <div class="muted" style="line-height:1.55;max-width:680px">Spools are kept in one place at a time, so nothing is ever counted twice. Your choice applies to every printer.</div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px">
-          ${choice(!sm, "Built into Print3Dash", "Add and weigh spools here. The app counts every finished print off the spool that is loaded.", "In use")}
-          ${choice(sm, "Spoolman", "Spoolman keeps the spools and how much is left. Print3Dash shows them, tells Spoolman what each print used, and keeps the loaded spool in step through the spool's location.", "In use")}</div>
+          ${choice(!sm, "Built into LayerDeck", "Add and weigh spools here. The app counts every finished print off the spool that is loaded.", "In use")}
+          ${choice(sm, "Spoolman", "Spoolman keeps the spools and how much is left. LayerDeck shows them, tells Spoolman what each print used, and keeps the loaded spool in step through the spool's location.", "In use")}</div>
         <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end">
           <label class="field" style="font-size:12px;color:var(--mut);flex:1 1 280px;max-width:420px">Spoolman address<input class="input wide" id="sm-url" value="${esc(st.url)}" placeholder="http://192.168.1.20:7912" autocomplete="off" spellcheck="false"></label>
           <button type="button" class="btn" id="sm-test">Test connection</button>
@@ -416,7 +416,7 @@
         <label class="switchrow" style="max-width:520px"><span><span style="font-weight:600">Tell Spoolman what each print used</span><br><span class="muted" style="font-size:12px;line-height:1.5">When a print ends, its grams are taken off the spool in Spoolman, once. Printers that already report to Spoolman by themselves are left alone.</span></span><input type="checkbox" id="sm-report" ${st.report ? "checked" : ""}></label>
         <div id="sm-msg" role="status" style="font-size:13px;min-height:18px">${status}</div>
         <div style="display:flex;gap:10px;flex-wrap:wrap"><button type="button" class="btn primary" id="sm-switch" style="border-radius:999px">${sm ? "Use the built-in spools instead" : "Use Spoolman"}</button></div>
-        ${st.builtin_spools ? `<div style="border-top:1px solid var(--line);padding-top:14px;display:flex;flex-direction:column;gap:10px"><div><div style="font-weight:600">Copy your spools into Spoolman</div><div class="muted" style="font-size:13px;line-height:1.5;max-width:680px">You have ${st.builtin_spools} spool${st.builtin_spools === 1 ? "" : "s"} in Print3Dash that Spoolman does not have yet. Copying creates them there once, with what is left on each. Look at the plan first. Nothing is written until you confirm.</div></div>
+        ${st.builtin_spools ? `<div style="border-top:1px solid var(--line);padding-top:14px;display:flex;flex-direction:column;gap:10px"><div><div style="font-weight:600">Copy your spools into Spoolman</div><div class="muted" style="font-size:13px;line-height:1.5;max-width:680px">You have ${st.builtin_spools} spool${st.builtin_spools === 1 ? "" : "s"} in LayerDeck that Spoolman does not have yet. Copying creates them there once, with what is left on each. Look at the plan first. Nothing is written until you confirm.</div></div>
           <div><button type="button" class="btn" id="sm-preview">Preview the copy</button></div><div id="sm-plan"></div></div>` : ""}`;
       wire();
     };
@@ -433,9 +433,9 @@
       el.querySelector("#sm-report").onchange = async () => { try { await save({ report: el.querySelector("#sm-report").checked }); } catch (e) { msg(esc(e.message), "var(--bad)"); } };
       el.querySelector("#sm-switch").onclick = async () => {
         if (st.mode === "spoolman") { try { await save({ mode: "builtin" }); } catch (e) { msg(esc(e.message), "var(--bad)"); } return; }
-        const dlg = dialog(`<h2 class="dlgh">Use Spoolman for your spools?</h2><div class="muted" style="line-height:1.6">From now on Spoolman is where spools are added, edited, weighed and archived. Print3Dash will:
+        const dlg = dialog(`<h2 class="dlgh">Use Spoolman for your spools?</h2><div class="muted" style="line-height:1.6">From now on Spoolman is where spools are added, edited, weighed and archived. LayerDeck will:
           <ul style="margin:8px 0 0;padding-left:20px"><li>show Spoolman's spools and how much is left on each,</li><li>set a spool's <strong style="color:var(--text)">location</strong> in Spoolman to the printer's name when you load it, and put it back when you unload it,</li><li>tell Spoolman how many grams each finished print used.</li></ul>
-          <div style="margin-top:10px">Your printers are still only read. The spools you made in Print3Dash are kept and come back if you switch back.</div></div>
+          <div style="margin-top:10px">Your printers are still only read. The spools you made in LayerDeck are kept and come back if you switch back.</div></div>
           <div class="notice" id="dlg-err" role="alert" hidden></div><div class="dlgfoot"><button type="button" class="btn" data-close>Cancel</button><button type="button" class="btn primary" id="sm-go" style="border-radius:12px">Switch to Spoolman</button></div>`, { label: "Use Spoolman" });
         dlg.el.querySelector("#sm-go").onclick = async () => {
           try { await save({ mode: "spoolman", url: url(), storage: el.querySelector("#sm-store").value, report: el.querySelector("#sm-report").checked }); dlg.close(); }
@@ -465,6 +465,6 @@
     paint();
   }
 
-  Object.assign(P3D, { spoolSourceCard, spoolCard: printSpoolCard, wireSpoolCard, spoolStrip, spoolRow });
-  Object.assign(P3D.pages, { spools: spoolsPage });
+  Object.assign(LD, { spoolSourceCard, spoolCard: printSpoolCard, wireSpoolCard, spoolStrip, spoolRow });
+  Object.assign(LD.pages, { spools: spoolsPage });
 })();

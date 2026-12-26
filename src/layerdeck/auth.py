@@ -12,7 +12,7 @@ from fastapi import Request
 from .config import Settings
 from .db import Database
 
-COOKIE = "p3d_session"
+COOKIE = "ld_session"
 SESSION_SECONDS = 14 * 24 * 3600
 MIN_PASSWORD = 8
 MAX_PASSWORD = 200
@@ -83,7 +83,7 @@ class Auth:
         self.db.set_setting("auth_hash", hash_password(password))
 
     def _apply_env_account(self) -> None:
-        """PRINT3DASH_PASSWORD always wins, so a locked-out NAS user can recover by setting it and restarting."""
+        """LAYERDECK_PASSWORD always wins, so a locked-out NAS user can recover by setting it and restarting."""
         user = self.settings.auth_username or "admin"
         stored = self.db.get_setting("auth_hash")
         if self.username() != user or not stored or not verify_password(self.settings.auth_password, stored):

@@ -4,8 +4,8 @@ import time
 import pytest
 from fastapi.testclient import TestClient
 
-from print3dash.api import create_app
-from print3dash.auth import COOKIE, Auth, hash_password, verify_password
+from layerdeck.api import create_app
+from layerdeck.auth import COOKIE, Auth, hash_password, verify_password
 from conftest import FakeMoonraker
 
 

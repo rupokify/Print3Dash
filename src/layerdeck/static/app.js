@@ -1,4 +1,4 @@
-/* Print3Dash core: state, routing, the sidebar with the printers list, theme and login.
+/* LayerDeck core: state, routing, the sidebar with the printers list, theme and login.
    Hash routes: #/ (home) · #/welcome · #/import/<id> · #/all · #/all/prints · #/add
                 #/p/<id> · #/p/<id>/prints · #/p/<id>/print/<job> · #/p/<id>/advanced
                 #/spools · #/spools/new · #/spools/<id> · #/spools/<id>/edit */
@@ -37,11 +37,11 @@
   // ---------------------------------------------------------------- theme
   function setTheme(t) {
     document.documentElement.dataset.theme = t;
-    try { localStorage.setItem("p3d-theme", t); } catch (e) { /* storage may be blocked */ }
+    try { localStorage.setItem("ld-theme", t); } catch (e) { /* storage may be blocked */ }
   }
   (function initTheme() {
     let t = "light";
-    try { t = localStorage.getItem("p3d-theme") || "light"; } catch (e) { /* ignore */ }
+    try { t = localStorage.getItem("ld-theme") || "light"; } catch (e) { /* ignore */ }
     const forced = new URLSearchParams(location.search).get("theme");
     if (forced === "dark" || forced === "light") t = forced;
     document.documentElement.dataset.theme = t;
@@ -64,7 +64,7 @@
     state.shellOn = true;
     $("#app").innerHTML = `<div class="app">
       <nav class="side" aria-label="Main">
-        <div class="brand">${BRAND("lg")}Print3Dash</div>
+        <div class="brand">${BRAND("lg")}LayerDeck</div>
         <select class="pswitch" id="pswitch" aria-label="Choose printer"></select>
         <div class="links" id="links"></div>
         <div class="plist" id="plist" aria-label="Printers"></div>
@@ -145,7 +145,7 @@
     const list = await refreshPrinters();
     if (!list.length) return go("#/welcome");
     let last = null;
-    try { last = Number(localStorage.getItem("p3d-last")); } catch (e) { /* ignore */ }
+    try { last = Number(localStorage.getItem("ld-last")); } catch (e) { /* ignore */ }
     if (list.length === 1) return go(`#/p/${list[0].id}`);
     return go(last && printerById(last) ? `#/p/${last}` : "#/all");
   }
@@ -154,7 +154,7 @@
     clearTimers();
     state.live = null;
     const parts = (location.hash.replace(/^#/, "") || "/").split("/").filter(Boolean);
-    const P = P3D.pages;
+    const P = LD.pages;
     try {
       if (!parts.length) return await home();
       await refreshPrinters();
@@ -171,7 +171,7 @@
       else { pid = state.lastPid || state.printers[0].id; rest = parts; }           // older links such as #/advanced
       if (!printerById(pid)) return go("#/");
       state.pid = state.lastPid = pid;
-      try { localStorage.setItem("p3d-last", String(pid)); } catch (e) { /* ignore */ }
+      try { localStorage.setItem("ld-last", String(pid)); } catch (e) { /* ignore */ }
       ensureShell();
       state.page = rest[0] === "prints" ? "prints" : rest[0] === "print" ? "print" : rest[0] === "advanced" ? "advanced" : "overview";
       renderSidebar();
@@ -196,7 +196,7 @@
     state.authed = false;
     clearTimers();
     standalone(`<div class="login-wrap"><form class="card login" id="login-form">
-      <div class="brand">${BRAND("lg2")}Print3Dash</div>
+      <div class="brand">${BRAND("lg2")}LayerDeck</div>
       <div><h1 style="font-size:26px">${setup ? "Create your login" : "Sign in"}</h1>
         <div class="muted" style="margin-top:6px;line-height:1.5">${setup ? "Choose a user name and password to protect this dashboard. You'll use them on every device." : "Enter your user name and password to see your printers."}</div></div>
       <label>User name<input class="input wide" id="lu" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="40"></label>
@@ -204,7 +204,7 @@
       ${setup ? `<label>Repeat password<input class="input wide" id="lr" type="password" autocomplete="new-password" required minlength="8"></label>` : ""}
       <div class="notice" id="lerr" role="alert" hidden></div>
       <button class="btn primary" id="lgo" type="submit">${setup ? "Create login" : "Sign in"}</button>
-      ${setup ? `<div class="muted" style="font-size:12px;line-height:1.5">Whoever opens this page first can create the login, so do this on a network you trust. You can also set <span class="mono">PRINT3DASH_PASSWORD</span> when starting the app.</div>` : ""}
+      ${setup ? `<div class="muted" style="font-size:12px;line-height:1.5">Whoever opens this page first can create the login, so do this on a network you trust. You can also set <span class="mono">LAYERDECK_PASSWORD</span> when starting the app.</div>` : ""}
     </form></div>`);
     const err = $("#lerr");
     $("#lu").focus();
@@ -231,7 +231,7 @@
   }
 
   // ---------------------------------------------------------------- start
-  const P3D = window.P3D = { state, $, api, papi, ppath, send, money, every, go, route, ensureShell, standalone, renderSidebar,
+  const LD = window.LD = { state, $, api, papi, ppath, send, money, every, go, route, ensureShell, standalone, renderSidebar,
     refreshPrinters, printerById, cur, stopCamera, BRAND, pollLive, pages: {} };
 
   async function start() {

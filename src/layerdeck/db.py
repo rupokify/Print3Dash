@@ -146,7 +146,7 @@ class Database:
                 c.execute("ALTER TABLE samples ADD COLUMN printer_id INTEGER NOT NULL DEFAULT 1")
             c.execute("DROP INDEX IF EXISTS samples_job")
         c.executescript(SCHEMA)  # creates the printers table, the new jobs table and the indexes
-        # the address is filled in from PRINT3DASH_PRINTER (or edited by the user) when the app starts
+        # the address is filled in from LAYERDECK_PRINTER (or edited by the user) when the app starts
         c.execute("INSERT INTO printers(id, name, address, color, record, import_done, created) VALUES (1, 'Printer', '', ?, ?, 1, ?)",
                   (PRINTER_COLORS[0], record, time.time()))
         c.execute(f"INSERT INTO jobs (printer_id, {JOB_COLUMNS}) SELECT 1, {JOB_COLUMNS} FROM jobs_v1")

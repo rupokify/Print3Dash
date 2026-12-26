@@ -2,9 +2,9 @@ import time
 
 from fastapi.testclient import TestClient
 
-from print3dash.api import create_app
-from print3dash.db import job_from_history
-from print3dash.hub import normalise_live
+from layerdeck.api import create_app
+from layerdeck.db import job_from_history
+from layerdeck.hub import normalise_live
 
 from conftest import FakeMoonraker, history_item
 

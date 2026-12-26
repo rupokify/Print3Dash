@@ -1,8 +1,8 @@
 import asyncio
 import time
 
-from print3dash.db import job_from_history
-from print3dash.hub import Hub, normalise_live
+from layerdeck.db import job_from_history
+from layerdeck.hub import Hub, normalise_live
 
 from conftest import FakeMoonraker, history_item
 

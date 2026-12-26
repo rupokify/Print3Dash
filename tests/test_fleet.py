@@ -2,9 +2,9 @@ import sqlite3
 
 import pytest
 
-from print3dash.config import Settings
-from print3dash.db import Database, job_from_history
-from print3dash.fleet import Fleet, FleetError
+from layerdeck.config import Settings
+from layerdeck.db import Database, job_from_history
+from layerdeck.fleet import Fleet, FleetError
 
 from conftest import FakeMoonraker, history_item
 

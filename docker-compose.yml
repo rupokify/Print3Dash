@@ -1,16 +1,16 @@
 services:
-  print3dash:
-    image: ghcr.io/rupokify/print3dash:latest   # or build it yourself: `docker compose build`
+  layerdeck:
+    image: ghcr.io/rupokify/layerdeck:latest   # or build it yourself: `docker compose build`
     build: .
     restart: unless-stopped
     environment:
-      # PRINT3DASH_PRINTER: "192.168.1.50" # optional: skip the welcome screen by naming your first printer
+      # LAYERDECK_PRINTER: "192.168.1.50" # optional: skip the welcome screen by naming your first printer
       TZ: "Europe/London"                  # your time zone, so days line up
-      # PRINT3DASH_USERNAME: "admin"       # optional: create the login from here instead of the setup screen
-      # PRINT3DASH_PASSWORD: "change-me-please"
+      # LAYERDECK_USERNAME: "admin"       # optional: create the login from here instead of the setup screen
+      # LAYERDECK_PASSWORD: "change-me-please"
     ports:
       - "8080:8080"
     volumes:
-      - print3dash-data:/data
+      - layerdeck-data:/data
 volumes:
-  print3dash-data:
+  layerdeck-data:

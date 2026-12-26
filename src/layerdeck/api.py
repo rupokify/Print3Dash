@@ -47,7 +47,7 @@ def create_app(settings: Settings, db: Database | None = None, mr_factory: Calla
             await spools.sm.stop()
             await fleet.stop()
 
-    app = FastAPI(title="Print3Dash", version=__version__, lifespan=lifespan)
+    app = FastAPI(title="LayerDeck", version=__version__, lifespan=lifespan)
     app.state.fleet = fleet
     app.state.auth = auth
 
