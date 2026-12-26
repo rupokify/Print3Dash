@@ -1,0 +1,432 @@
+<!doctype html>
+<html lang="en" class="site">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LayerDeck: a local, read-only dashboard for Klipper and Moonraker printers</title>
+<meta name="description" content="See every print and count every gram. LayerDeck shows your print history, live temperatures, timelapses and the filament left on each spool. Free, local and read-only.">
+<meta name="theme-color" content="#FF7A2F">
+<meta property="og:title" content="LayerDeck">
+<meta property="og:description" content="See every print and count every gram. LayerDeck shows your print history, live temperatures, timelapses and the filament left on each spool. Free, local and read-only.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://rupokify.github.io/LayerDeck/screenshots/overview.webp">
+<meta property="og:url" content="https://rupokify.github.io/LayerDeck/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://rupokify.github.io/LayerDeck/">
+<link rel="icon" type="image/svg+xml" href="icons/layerdeck.svg">
+<style>
+.site{--bg:#F5F7FA;--bg2:#EBEFF5;--card:#fff;--text:#141A22;--mut:#566274;--line:#DDE3EC;--acc:#FF6A1A;--acct:#C2410C;--accbg:#FFEDD5;--onacc:#fff;--good:#15803D;--goodbg:#DCFCE7;--band:#0F141B;--bandtext:#E8ECF1;--bandmut:#97A4B5;--code:#0F141B;--codetext:#E8ECF1;--shadow:0 18px 50px rgba(40,60,90,.16);--glow:rgba(255,106,26,.16);--glow2:rgba(14,159,142,.10);color-scheme:light}
+.site[data-theme="dark"]{--bg:#0A0D12;--bg2:#0F141B;--card:#131820;--text:#E8ECF1;--mut:#97A4B5;--line:#232B36;--acc:#FF7A2F;--acct:#FF9A5C;--accbg:#3A2412;--onacc:#1A0E05;--good:#4ADE80;--goodbg:#13301F;--band:#07090D;--code:#07090D;--shadow:0 18px 50px rgba(0,0,0,.5);--glow:rgba(255,122,47,.20);--glow2:rgba(67,217,197,.10);color-scheme:dark}
+@media (prefers-color-scheme:dark){.site:not([data-theme="light"]){--bg:#0A0D12;--bg2:#0F141B;--card:#131820;--text:#E8ECF1;--mut:#97A4B5;--line:#232B36;--acc:#FF7A2F;--acct:#FF9A5C;--accbg:#3A2412;--onacc:#1A0E05;--good:#4ADE80;--goodbg:#13301F;--band:#07090D;--code:#07090D;--shadow:0 18px 50px rgba(0,0,0,.5);--glow:rgba(255,122,47,.20);--glow2:rgba(67,217,197,.10);color-scheme:dark}}
+.site{margin:0;background:radial-gradient(900px 560px at 85% -6%,var(--glow),transparent 62%),radial-gradient(760px 520px at 6% 12%,var(--glow2),transparent 62%),var(--bg);color:var(--text);font:16px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+.site *,.site *::before,.site *::after{box-sizing:border-box}
+.site a{color:inherit}
+.site img{display:block;max-width:100%}
+.site .wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+.site .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.site h1,.site h2,.site h3{margin:0;font-family:"Avenir Next","Segoe UI",ui-sans-serif,system-ui,sans-serif;letter-spacing:-.02em;line-height:1.08}
+.site .nav{display:flex;align-items:center;gap:20px;padding-top:20px;padding-bottom:20px}
+.site .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:20px;text-decoration:none;letter-spacing:-.02em}
+.site .brand svg{width:34px;height:34px;border-radius:9px;box-shadow:0 6px 16px rgba(255,106,26,.35)}
+.site .links{display:flex;gap:22px;margin-left:auto;align-items:center}
+.site .links a{color:var(--mut);text-decoration:none;font-weight:500;font-size:15px}
+.site .links a:hover{color:var(--text)}
+.site .tbtn{border:1px solid var(--line);background:var(--card);color:var(--mut);width:38px;height:38px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+.site .tbtn:hover{color:var(--text)}
+.site .btn{display:inline-flex;align-items:center;gap:9px;padding:14px 24px;border-radius:999px;font-weight:700;font-size:16px;text-decoration:none;border:1px solid var(--line);background:var(--card);color:var(--text)}
+.site .btn.pri{background:linear-gradient(135deg,var(--acc),#FFA05C);color:var(--onacc);border-color:transparent;box-shadow:0 10px 26px rgba(255,106,26,.38)}
+.site .btn:hover{transform:translateY(-1px)}
+.site .hero{text-align:center;padding:56px 0 20px}
+.site .eyebrow{display:inline-flex;align-items:center;gap:8px;padding:7px 14px;border-radius:999px;background:var(--accbg);color:var(--acct);font-weight:700;font-size:13px;letter-spacing:.01em}
+.site .hero h1{font-size:68px;font-weight:800;margin:22px auto 0;max-width:860px}
+.site .hero h1 em{font-style:normal;background:linear-gradient(120deg,var(--acc),#FFA05C);-webkit-background-clip:text;background-clip:text;color:transparent}
+.site .hero p.lead{font-size:21px;color:var(--mut);max-width:680px;margin:22px auto 0}
+.site .cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:32px}
+.site .fine{margin-top:18px;font-size:13px;color:var(--mut)}
+.site .shot{margin:46px auto 0;max-width:1040px;border-radius:18px;background:var(--card);border:1px solid var(--line);box-shadow:var(--shadow);overflow:hidden;text-align:left}
+.site .shot .bar{display:flex;align-items:center;gap:7px;padding:12px 16px;border-bottom:1px solid var(--line);background:var(--bg2)}
+.site .shot .bar i{width:11px;height:11px;border-radius:6px;background:var(--line);display:block}
+.site .shot .bar span{margin-left:12px;font-size:12px;color:var(--mut);padding:4px 14px;border-radius:999px;background:var(--card);border:1px solid var(--line)}
+.site .shot img{width:100%;height:auto}
+.site .strip{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin:56px 0 0}
+.site .strip div{padding:18px 20px;border-radius:16px;background:var(--card);border:1px solid var(--line)}
+.site .strip b{display:block;font-size:15px}
+.site .strip span{font-size:14px;color:var(--mut)}
+.site section{padding:84px 0 0}
+.site .kicker{font-size:13px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--acct)}
+.site h2{font-size:42px;font-weight:800;margin-top:10px;max-width:700px}
+.site .sub{font-size:18px;color:var(--mut);max-width:640px;margin-top:14px}
+.site .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:40px}
+.site .card{padding:26px;border-radius:20px;background:var(--card);border:1px solid var(--line);box-shadow:0 8px 24px rgba(40,60,90,.07)}
+.site[data-theme="dark"] .card{box-shadow:none}
+.site .ic{width:44px;height:44px;border-radius:13px;background:var(--accbg);color:var(--acct);display:inline-flex;align-items:center;justify-content:center;margin-bottom:16px}
+.site .card h3{font-size:19px;letter-spacing:-.01em}
+.site .card p{margin:9px 0 0;color:var(--mut);font-size:15px}
+.site .split{display:grid;grid-template-columns:1fr 1.25fr;gap:56px;align-items:center}
+.site .split.flip{grid-template-columns:1.25fr 1fr}
+.site .split .shot{margin:0}
+.site ul.tick{list-style:none;margin:22px 0 0;padding:0;display:grid;gap:12px}
+.site ul.tick li{display:flex;gap:12px;align-items:flex-start;color:var(--mut)}
+.site ul.tick li b{color:var(--text)}
+.site ul.tick svg{flex:0 0 22px;margin-top:2px;color:var(--good)}
+.site .gallery{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:40px}
+.site .gallery .shot{margin:0;display:flex;flex-direction:column}
+.site .gallery .shot>img{aspect-ratio:16/10;object-fit:cover;object-position:top;width:100%;height:auto}
+.site .gallery .cap{margin-top:auto}
+.site .gallery .cap{padding:14px 18px;font-size:14px;color:var(--mut);border-top:1px solid var(--line)}
+.site .gallery .cap b{color:var(--text)}
+.site .phone{display:flex;align-items:flex-start;justify-content:center;background:var(--bg2);padding:26px 20px 0;aspect-ratio:16/10;overflow:hidden}
+.site .phone img{width:250px;max-width:none;border-radius:26px 26px 0 0;border:1px solid var(--line);border-bottom:0;box-shadow:0 14px 36px rgba(0,0,0,.2)}
+.site .band{margin-top:84px;padding:78px 0;background:var(--band);color:var(--bandtext)}
+.site .band .kicker{color:#FF9A5C}
+.site .band h2{color:#fff}
+.site .band .sub{color:var(--bandmut)}
+.site .band .cols{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:38px}
+.site .band .col{padding:24px;border-radius:18px;border:1px solid #232B36;background:#10151C}
+.site .band .col b{display:block;font-size:17px;margin-bottom:8px;color:#fff}
+.site .band .col span{color:var(--bandmut);font-size:15px}
+.site .code{position:relative;margin-top:26px;border-radius:16px;background:var(--code);color:var(--codetext);padding:22px 24px;overflow:auto;border:1px solid var(--line);font-size:14px;line-height:1.7}
+.site .code pre{margin:0;white-space:pre}
+.site .copy{position:absolute;top:12px;right:12px;border:1px solid #2C3644;background:#171E28;color:#C9D3DF;border-radius:10px;padding:7px 12px;font-size:13px;font-weight:600;cursor:pointer}
+.site .copy:hover{color:#fff}
+.site .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:38px;counter-reset:s}
+.site .steps .card{counter-increment:s}
+.site .steps.four{grid-template-columns:repeat(4,1fr)}
+.site .steps .card::before{content:counter(s);display:inline-flex;width:34px;height:34px;border-radius:17px;background:var(--accbg);color:var(--acct);font-weight:800;align-items:center;justify-content:center;margin-bottom:14px}
+.site .chips{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px}
+.site .chip{padding:9px 16px;border-radius:999px;background:var(--card);border:1px solid var(--line);font-weight:600;font-size:15px;display:inline-flex;gap:8px;align-items:center}
+.site .chip.ok::before{content:"";width:9px;height:9px;border-radius:5px;background:var(--good)}
+.site .chip.maybe::before{content:"";width:9px;height:9px;border-radius:5px;background:var(--line)}
+.site details{border:1px solid var(--line);background:var(--card);border-radius:16px;padding:18px 22px}
+.site details+details{margin-top:12px}
+.site summary{cursor:pointer;font-weight:700;font-size:17px;list-style:none;display:flex;justify-content:space-between;gap:16px}
+.site summary::-webkit-details-marker{display:none}
+.site summary::after{content:"+";color:var(--acct);font-size:22px;line-height:1}
+.site details[open] summary::after{content:"–"}
+.site details p{margin:12px 0 0;color:var(--mut)}
+.site .faq{max-width:780px;margin-top:34px}
+.site footer{margin-top:96px;border-top:1px solid var(--line);padding:34px 0 48px;color:var(--mut);font-size:14px}
+.site footer .row{display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start;justify-content:space-between}
+.site footer .fl{display:flex;gap:22px;flex-wrap:wrap}
+.site footer a{text-decoration:none}
+.site footer a:hover{color:var(--text)}
+.site footer p{margin:14px 0 0;max-width:620px;font-size:13px}
+.site .flow{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:40px;counter-reset:f}
+.site .flow .card{position:relative;counter-increment:f;padding:24px 22px}
+.site .flow .card::before{content:counter(f);display:inline-flex;width:32px;height:32px;border-radius:16px;background:var(--accbg);color:var(--acct);font-weight:800;align-items:center;justify-content:center;margin-bottom:12px}
+.site .flow .card:not(:last-child)::after{content:"";position:absolute;right:-13px;top:38px;width:12px;height:2px;background:var(--line)}
+.site .flow h3{font-size:17px}
+.site .reads{margin-top:22px;display:grid;grid-template-columns:1.2fr 1fr;gap:22px;align-items:stretch}
+.site .reads .code{margin:0}
+.site .reads .note{padding:24px;border-radius:16px;background:var(--card);border:1px solid var(--line)}
+.site .reads .note b{display:block;font-size:17px;margin-bottom:8px}
+.site .reads .note p{margin:0 0 10px;color:var(--mut);font-size:15px}
+.site .code .c{color:#7E8A9A}
+.site .code .v{color:#FFB070}
+.site .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-top:34px}
+.site .tab{border:1px solid var(--line);background:var(--card);color:var(--mut);border-radius:999px;padding:10px 18px;font:inherit;font-weight:700;font-size:15px;cursor:pointer}
+.site .tab[aria-selected="true"]{background:var(--acc);border-color:var(--acc);color:var(--onacc)}
+.site .panel{margin-top:6px}
+.site [hidden]{display:none !important}
+.site .panel>p{margin:18px 0 0;color:var(--mut);max-width:760px}
+.site .panel ol{margin:14px 0 0;padding-left:22px;color:var(--mut);display:grid;gap:8px;max-width:760px}
+.site .panel ol b,.site .panel p b{color:var(--text)}
+.site .panel .code{margin-top:18px}
+.site .tag{display:inline-block;font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--goodbg);color:var(--good);margin-left:8px;vertical-align:middle}
+.site .tag.new{background:var(--accbg);color:var(--acct)}
+.site .two{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:30px}
+.site .two>*,.site .reads>*,.site .calc>*,.site .flow>*,.site .steps>*,.site .grid>*,.site .split>*{min-width:0}
+.site .mono{overflow-wrap:anywhere}
+.site .calc{display:grid;grid-template-columns:1.1fr 1fr;gap:22px;margin-top:36px}
+.site .calc .card{padding:28px}
+.site .fields{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.site .fields label{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600;color:var(--mut)}
+.site .fields input,.site .fields select{font:inherit;font-size:16px;color:var(--text);background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:11px 14px;width:100%}
+.site .fields input:focus-visible,.site .fields select:focus-visible,.site .tab:focus-visible,.site .btn:focus-visible,.site summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.site .fields small{font-weight:400;color:var(--mut);font-size:12px}
+.site .res{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.site .res div{padding:16px 18px;border-radius:14px;background:var(--bg2)}
+.site .res span{display:block;font-size:12px;font-weight:600;color:var(--mut)}
+.site .res b{display:block;font-size:26px;letter-spacing:-.02em;margin-top:2px}
+.site .verdict{margin-top:14px;padding:14px 16px;border-radius:14px;background:var(--goodbg);color:var(--good);font-weight:700}
+.site .verdict.no{background:#FEE2E2;color:#B91C1C}
+.site[data-theme="dark"] .verdict.no{background:#3A1D22;color:#FF8A8A}
+.site .bar2{height:12px;border-radius:6px;background:var(--bg2);overflow:hidden;margin-top:16px}
+.site .bar2 i{display:block;height:100%;background:linear-gradient(90deg,#FF6A1A,#FFA05C);border-radius:6px}
+.site .mini{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:30px}
+.site .mini a{display:block;padding:18px 20px;border-radius:16px;background:var(--card);border:1px solid var(--line);text-decoration:none}
+.site .mini a b{display:block}
+.site .mini a span{color:var(--mut);font-size:14px}
+.site .mini a:hover{border-color:var(--acc)}
+.site noscript .x{display:none}
+@media (max-width:900px){.site .steps.four{grid-template-columns:1fr 1fr}.site .flow,.site .reads,.site .two,.site .calc,.site .mini{grid-template-columns:1fr}.site .flow .card:not(:last-child)::after{display:none}.site .fields,.site .res{grid-template-columns:1fr 1fr}}
+@media (max-width:620px){.site .steps.four{grid-template-columns:1fr}}
+@media (max-width:520px){.site .fields,.site .res{grid-template-columns:1fr}}
+@media (max-width:900px){
+ .site .hero h1{font-size:44px}.site h2{font-size:32px}.site .hero p.lead{font-size:18px}
+ .site .strip,.site .grid,.site .band .cols,.site .steps{grid-template-columns:1fr}
+ .site .split,.site .split.flip,.site .gallery{grid-template-columns:1fr;gap:28px}
+ .site .links a.hide{display:none}.site .nav{gap:12px}
+}
+@media (prefers-reduced-motion:reduce){.site .btn:hover{transform:none}}
+</style>
+<noscript><style>.site .panel[hidden]{display:block}.site .tabs{display:none}</style></noscript>
+</head>
+<body style="margin:0">
+
+<header class="wrap nav">
+<a class="brand" href="#top"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 34 34"><defs><linearGradient id="layerdeck-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FF7A2F"/><stop offset="1" stop-color="#FFB070"/></linearGradient></defs><rect width="34" height="34" rx="9" fill="url(#layerdeck-bg)"/><path d="M9 22h16M10 17h14M12 12h10" stroke="#1A0E05" stroke-width="2.4" stroke-linecap="round" fill="none"/></svg>LayerDeck</a>
+<nav class="links" aria-label="Main"><a class="hide" href="#features">Features</a><a class="hide" href="#how">How it works</a><a class="hide" href="#spools">Spools</a><a class="hide" href="#install">Install</a><a class="hide" href="#calculator">Calculator</a><a class="hide" href="#faq">FAQ</a>
+<a href="https://github.com/rupokify/LayerDeck" aria-label="LayerDeck on GitHub">GitHub</a>
+<button class="tbtn" id="theme" type="button" aria-label="Switch between light and dark"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 019.5 4 8 8 0 1020 14.5z"/></svg></button></nav></header>
+
+<main id="top">
+<div class="wrap hero">
+<span class="eyebrow">Free · Local · Read-only</span>
+<h1>See every print.<br><em>Count every gram.</em></h1>
+<p class="lead">LayerDeck is a dashboard for printers that run Klipper with Moonraker. Your whole print history, live temperatures, timelapses and the filament left on every spool, on your own network.</p>
+<div class="cta"><a class="btn pri" href="#install">Get started <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><a class="btn" href="https://github.com/rupokify/LayerDeck"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 00-1.3-3.2 4.2 4.2 0 00-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 00-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 00-.1 3.2A4.6 4.6 0 004 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/></svg>View on GitHub</a></div>
+<div class="fine">Docker or Python · amd64 and arm64 · free for personal use</div>
+<div class="shot"><div class="bar"><i></i><i></i><i></i><span class="mono">localhost:8080</span></div><img src="screenshots/overview.webp" width="1280" height="951" alt="LayerDeck overview: a print in progress with live gauges, filament totals and charts"></div>
+<div class="strip"><div><b>Never touches your printer</b><span>It only reads. No pause, no cancel.</span></div><div><b>Runs on your own PC or NAS</b><span>Nothing is sent to the internet.</span></div><div><b>One screen for all printers</b><span>Each with its own history and colour.</span></div><div><b>Light, dark and phone</b><span>The same dashboard on every screen.</span></div></div>
+</div>
+
+<section id="features"><div class="wrap">
+<div class="kicker">What you get</div><h2>The numbers your printer's screen doesn't show</h2>
+<p class="sub">LayerDeck reads what Moonraker already keeps and turns it into something you can look at, sort and learn from.</p>
+<div class="grid">
+<div class="card"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></span><h3>Every print, with its filament</h3><p>Grams, time and cost for each print. Estimate against actual, sorted by what used the most, with the model preview next to it.</p></div>
+<div class="card"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></span><h3>A live view you can read at a glance</h3><p>Progress, layer, time left, and nozzle, bed, chamber and speed gauges. Open the camera from the same page.</p></div>
+<div class="card"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v14H4zM8 5v14M16 5v14M4 9h4M4 15h4M16 9h4M16 15h4"/></svg></span><h3>Timelapses on the print's page</h3><p>If your printer saved a timelapse, it plays right under the print it belongs to. No hunting through folders.</p></div>
+<div class="card"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 14.8V5a2 2 0 10-4 0v9.8a4 4 0 104 0z"/></svg></span><h3>Temperature curves, when you want them</h3><p>Turn on recording and keep the temperatures and the filament per layer. Hover to read any moment.</p></div>
+<div class="card"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg></span><h3>Every printer in one place</h3><p>Add as many printers as you have. An all-printers screen shows who is busy, who is idle and who is offline.</p></div>
+<div class="card"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 100 18 9 9 0 000-18zM12 9.5a2.5 2.5 0 100 5 2.5 2.5 0 000-5zM12 3v3.5M12 17.5V21M3 12h3.5M17.5 12H21"/></svg></span><h3>Spools that count themselves</h3><p>Know how much is left on each spool, and in total. Or hand the job to Spoolman and keep it in step.</p></div>
+</div></div></section>
+
+<section id="how"><div class="wrap">
+<div class="kicker">How it works</div><h2>A dashboard that only asks questions</h2>
+<p class="sub">Your printer already writes down everything it does. LayerDeck reads that record, keeps its own copy and shows it to you.</p>
+<div class="flow">
+<div class="card"><h3>Your printer keeps a record</h3><p>Moonraker, the service behind Klipper, remembers every print: how long it took and how much filament it used.</p></div>
+<div class="card"><h3>LayerDeck asks, read-only</h3><p>While a print runs it asks every 2 seconds, and every 5 seconds when idle. Each question is a plain read.</p></div>
+<div class="card"><h3>It keeps its own copy</h3><p>History, spools and recorded curves go into one file on your machine. Your printer is never the place they are stored.</p></div>
+<div class="card"><h3>You open it in a browser</h3><p>On the same network, from a phone, a tablet or a PC. Nothing to install on those devices.</p></div>
+</div>
+<div class="reads">
+<div class="code"><pre class="mono"><span class="c"># what LayerDeck reads from your printer</span>
+GET /server/history/list      <span class="c"># every print and its filament</span>
+GET /printer/objects/query    <span class="c"># temperatures, progress, layers</span>
+GET /server/webcams/list      <span class="c"># where the camera is</span>
+GET /server/files/...         <span class="c"># model previews, timelapses</span></pre></div>
+<div class="note"><b>That is the whole list.</b><p>Every line is a GET: it fetches, it never changes. LayerDeck has no code that sends a command, so it can't pause, cancel, heat or move anything.</p><p>The only thing it ever writes to is its own data file, and Spoolman if you choose to use it.</p></div>
+</div>
+</div></section>
+
+<section id="spools"><div class="wrap split">
+<div><div class="kicker">Spools and Spoolman</div><h2>How much is left on that spool?</h2>
+<p class="sub">Add a spool when you buy it and say which printer it is on. Every finished print comes off it, and the page tells you what is left.</p>
+<ul class="tick"><li><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 100 18 9 9 0 000-18zM8 12l3 3 5-6"/></svg><span><b>Counted for you.</b> Each print is taken off the spool that was loaded on its printer.</span></li><li><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 100 18 9 9 0 000-18zM8 12l3 3 5-6"/></svg><span><b>Fix it with a scale.</b> Weigh a spool and the count is corrected, with the correction on record.</span></li><li><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 100 18 9 9 0 000-18zM8 12l3 3 5-6"/></svg><span><b>Warns you early.</b> A spool that will not last the print that is running gets flagged while there is still time.</span></li><li><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 100 18 9 9 0 000-18zM8 12l3 3 5-6"/></svg><span><b>Spoolman, if you use it.</b> Switch to Spoolman and LayerDeck reports each print to it and follows the loaded spool.</span></li></ul></div>
+<div class="shot"><div class="bar"><i></i><i></i><i></i><span class="mono">localhost:8080/#/spools</span></div><img src="screenshots/spools-main.webp" width="1120" height="1010" alt="The Spools page: every spool, how much is left and which printer it is on" loading="lazy"></div>
+</div></section>
+
+<section><div class="wrap">
+<div class="kicker">A closer look</div><h2>Built to be read at a glance</h2>
+<div class="gallery">
+<div class="shot"><img src="screenshots/all-printers.webp" width="1280" height="809" alt="All printers on one screen" loading="lazy"><div class="cap"><b>All printers.</b> Who is printing, who is idle, and what each one used this month.</div></div>
+<div class="shot"><div class="phone"><img src="screenshots/overview-phone.webp" width="420" height="1150" alt="LayerDeck on a phone" loading="lazy"></div><div class="cap"><b>On your phone.</b> The same dashboard, laid out for a small screen.</div></div>
+<div class="shot"><img src="screenshots/print-detail.webp" width="1280" height="969" alt="One print with temperature curves and the spool it used" loading="lazy"><div class="cap"><b>One print.</b> Filament, temperatures, layers, cost and the spool it came off.</div></div>
+<div class="shot"><img src="screenshots/overview-dark.webp" width="1280" height="951" alt="The overview in dark mode" loading="lazy"><div class="cap"><b>Dark mode.</b> Easy on the eyes in a dim workshop.</div></div>
+</div></div></section>
+
+<div class="band" id="readonly"><div class="wrap">
+<div class="kicker">Read-only, by design</div><h2>Your printer is never touched</h2>
+<p class="sub">A dashboard should never be the reason a print fails. LayerDeck only asks your printer questions.</p>
+<div class="cols">
+<div class="col"><b>Reads only</b><span>It sends plain read requests to Moonraker. It can't pause, cancel, heat, move or change a setting, because it has no way to ask.</span></div>
+<div class="col"><b>Stays on your network</b><span>The data lives in a file on your own machine. There is no account, no cloud and nothing sent to the internet.</span></div>
+<div class="col"><b>Protected by a login</b><span>You create a user name and password on first run. Sessions stay on your server, and it works behind a reverse proxy for remote access.</span></div>
+</div></div></div>
+
+<section id="install"><div class="wrap">
+<div class="kicker">Install</div><h2>Pick the way that suits your machine</h2>
+<p class="sub">It is one small program. The Docker image is the easiest route and runs on 64-bit PCs and Raspberry Pis. Everything is free.</p>
+<div class="tabs" role="tablist" aria-label="Install method">
+<button class="tab" role="tab" id="t-docker" aria-selected="true" aria-controls="p-docker" type="button">Docker</button>
+<button class="tab" role="tab" id="t-compose" aria-selected="false" aria-controls="p-compose" type="button">Docker Compose</button>
+<button class="tab" role="tab" id="t-windows" aria-selected="false" aria-controls="p-windows" type="button">Windows</button>
+<button class="tab" role="tab" id="t-pi" aria-selected="false" aria-controls="p-pi" type="button">Raspberry Pi</button>
+<button class="tab" role="tab" id="t-nas" aria-selected="false" aria-controls="p-nas" type="button">NAS</button>
+<button class="tab" role="tab" id="t-python" aria-selected="false" aria-controls="p-python" type="button">Python</button>
+</div>
+
+<div class="panel" id="p-docker" role="tabpanel" aria-labelledby="t-docker">
+<p>On any computer with Docker. This starts LayerDeck, keeps it running after a restart, and stores your data in a volume called <b>layerdeck-data</b>.</p>
+<div class="code"><button class="copy" type="button" data-copy="docker run -d --name layerdeck --restart unless-stopped -p 8080:8080 -v layerdeck-data:/data -e TZ=Europe/London ghcr.io/rupokify/layerdeck:latest">Copy</button><pre class="mono">docker run -d --name layerdeck --restart unless-stopped \
+  -p 8080:8080 -v layerdeck-data:/data -e TZ=Europe/London \
+  ghcr.io/rupokify/layerdeck:latest</pre></div>
+<p>Change <span class="mono">TZ</span> to your time zone so days line up. <b>Keep the <span class="mono">-v</span> part</b>, or your settings and history are lost when the container is replaced.</p>
+</div>
+
+<div class="panel" id="p-compose" role="tabpanel" aria-labelledby="t-compose" hidden>
+<p>Save this as <span class="mono">docker-compose.yml</span>, change the time zone, then run <span class="mono">docker compose up -d</span>.</p>
+<div class="code"><button class="copy" type="button" data-copy="services:&#10;  layerdeck:&#10;    image: ghcr.io/rupokify/layerdeck:latest&#10;    restart: unless-stopped&#10;    environment:&#10;      TZ: &quot;Europe/London&quot;&#10;    ports:&#10;      - &quot;8080:8080&quot;&#10;    volumes:&#10;      - layerdeck-data:/data&#10;volumes:&#10;  layerdeck-data:">Copy</button><pre class="mono">services:
+  layerdeck:
+    image: ghcr.io/rupokify/layerdeck:latest
+    restart: unless-stopped
+    environment:
+      TZ: "Europe/London"
+    ports:
+      - "8080:8080"
+    volumes:
+      - layerdeck-data:/data
+volumes:
+  layerdeck-data:</pre></div>
+</div>
+
+<div class="panel" id="p-windows" role="tabpanel" aria-labelledby="t-windows" hidden>
+<ol><li>Install <b>Docker Desktop</b> for Windows 10 or 11 and start it. Let it start with Windows.</li><li>Open <b>PowerShell</b> and paste the command below, all on one line.</li><li>Open <span class="mono">http://localhost:8080</span> in your browser.</li></ol>
+<div class="code"><button class="copy" type="button" data-copy="docker run -d --name layerdeck --restart unless-stopped -p 8080:8080 -v layerdeck-data:/data -e TZ=Europe/London ghcr.io/rupokify/layerdeck:latest">Copy</button><pre class="mono">docker run -d --name layerdeck --restart unless-stopped -p 8080:8080 -v layerdeck-data:/data -e TZ=Europe/London ghcr.io/rupokify/layerdeck:latest</pre></div>
+<p class="fine">It is the same image as everywhere else. I have not tried it on Windows myself yet, so tell me if a step needs fixing.</p>
+</div>
+
+<div class="panel" id="p-pi" role="tabpanel" aria-labelledby="t-pi" hidden>
+<ol><li>Use a <b>64-bit</b> Raspberry Pi OS (Pi 3, 4, 5 or Zero 2 W). The image has no 32-bit version.</li><li>Install Docker, following Docker's own guide for Raspberry Pi OS.</li><li>Run the Docker command from the first tab, then open <span class="mono">http://raspberrypi.local:8080</span> (or the Pi's address) from another device.</li></ol>
+<p class="fine">A Pi is plenty: LayerDeck is light. Put the data volume on a good SD card or an SSD.</p>
+</div>
+
+<div class="panel" id="p-nas" role="tabpanel" aria-labelledby="t-nas" hidden>
+<p>Synology (Container Manager), Unraid, QNAP and Portainer all start the same image. Whatever the screen is called, set these four things:</p>
+<ol><li><b>Image:</b> <span class="mono">ghcr.io/rupokify/layerdeck:latest</span></li><li><b>Port:</b> map 8080 to 8080.</li><li><b>Storage:</b> map a folder on the NAS (one that stays) to <span class="mono">/data</span>. Without it, nothing is saved.</li><li><b>Time zone:</b> an environment variable <span class="mono">TZ</span>, for example <span class="mono">Europe/London</span>.</li></ol>
+<p class="fine">The <a href="https://github.com/rupokify/LayerDeck/wiki/NAS-and-home-servers"><u>NAS page in the wiki</u></a> goes through the common mistakes. I have not tested a NAS myself, so reports are welcome.</p>
+</div>
+
+<div class="panel" id="p-python" role="tabpanel" aria-labelledby="t-python" hidden>
+<p>You need Python 3.10 or newer.</p>
+<div class="code"><button class="copy" type="button" data-copy="git clone https://github.com/rupokify/LayerDeck.git&#10;cd LayerDeck&#10;python3 -m venv .venv &amp;&amp; . .venv/bin/activate&#10;pip install .&#10;layerdeck --port 8080 --data-dir ./data">Copy</button><pre class="mono">git clone https://github.com/rupokify/LayerDeck.git
+cd LayerDeck
+python3 -m venv .venv &amp;&amp; . .venv/bin/activate
+pip install .
+layerdeck --port 8080 --data-dir ./data</pre></div>
+<p><span class="mono">--data-dir</span> is where your login, printers and history live, so keep it somewhere that stays. To run it in the background, use a service manager such as <span class="mono">systemd</span>, or <span class="mono">tmux</span>.</p>
+</div>
+
+<div class="kicker" style="margin-top:64px">After it is running</div><h3 style="font-size:30px;margin-top:10px;letter-spacing:-.02em">Your first five minutes</h3>
+<div class="steps four">
+<div class="card"><h3>Create your login</h3><p>Choose a user name and password on first run. Do it on a network you trust, because whoever opens the page first can create it.</p></div>
+<div class="card"><h3>Add your printer</h3><p>Type its IP address, from the printer's network screen or your router. LayerDeck finds Moonraker on port 7125 by itself.</p></div>
+<div class="card"><h3>Let the history import</h3><p>A progress screen shows your past prints arriving. You can use the dashboard while it finishes.</p></div>
+<div class="card"><h3>Make it yours</h3><p>Turn on recording for temperature curves, add your spools, set your currency, and add more printers.</p></div>
+</div>
+<div class="two">
+<div class="card"><h3>Updating</h3><p>Pull the new image and start the container again with the same <span class="mono">-v</span>. Your data stays in the volume.</p><div class="code" style="margin-top:14px"><pre class="mono">docker pull ghcr.io/rupokify/layerdeck:latest
+docker rm -f layerdeck
+<span class="c"># then run the same docker run command again</span></pre></div></div>
+<div class="card"><h3>Backing up</h3><p>Everything is in the <span class="mono">layerdeck.sqlite3</span> file inside the volume. Stop the container, copy it out, start it again.</p><div class="code" style="margin-top:14px"><pre class="mono">docker stop layerdeck
+docker run --rm \
+  -v layerdeck-data:/d -v "$PWD":/b alpine \
+  tar czf /b/layerdeck-backup.tgz -C /d .
+docker start layerdeck</pre></div></div>
+</div>
+</div></section>
+
+<section id="calculator"><div class="wrap">
+<div class="kicker">Try it</div><h2>Will the next print fit on this spool?</h2>
+<p class="sub">Weigh the roll, enter the numbers and see what is left. It is the same sum LayerDeck uses when you weigh a spool, and it runs in your browser.</p>
+<div class="calc">
+<div class="card"><div class="fields">
+<label>Roll on the scale (g)<input id="c-roll" type="number" inputmode="decimal" value="842" min="0"></label>
+<label>Empty spool (g)<input id="c-empty" type="number" inputmode="decimal" value="200" min="0"><small>Cardboard about 150 g, plastic about 220 g</small></label>
+<label>Material<select id="c-mat"><option value="1.24">PLA, 1.24 g/cm³</option><option value="1.27" selected>PETG, 1.27 g/cm³</option><option value="1.04">ABS, 1.04 g/cm³</option><option value="1.07">ASA, 1.07 g/cm³</option><option value="1.21">TPU, 1.21 g/cm³</option><option value="1.14">Nylon, 1.14 g/cm³</option></select></label>
+<label>Filament size<select id="c-dia"><option value="1.75" selected>1.75 mm</option><option value="2.85">2.85 mm</option></select></label>
+<label>On a new roll (g)<input id="c-new" type="number" inputmode="decimal" value="1000" min="1"></label>
+<label>Next print needs (g)<input id="c-next" type="number" inputmode="decimal" value="150" min="0"></label>
+</div></div>
+<div class="card" aria-live="polite"><div class="res">
+<div><span>Filament left</span><b id="r-left">642 g</b></div><div><span>Length</span><b id="r-len">210 m</b></div>
+<div><span>Of a new roll</span><b id="r-pct">64%</b></div><div><span>After the print</span><b id="r-after">492 g</b></div></div>
+<div class="bar2"><i id="r-bar" style="width:64%"></i></div>
+<div class="verdict" id="r-verdict">Yes, the next print fits, with 492 g to spare.</div></div>
+</div>
+</div></section>
+
+<section><div class="wrap split flip">
+<div class="card" style="padding:30px"><div class="kicker">Printers</div><h2 style="font-size:32px">Made on a Qidi Plus 5</h2>
+<p class="sub" style="font-size:16px">LayerDeck works with any printer that runs Klipper with Moonraker. Here is where it stands.</p>
+<div class="chips"><span class="chip ok">Qidi Plus 5</span><span class="chip ok">Qidi Q1 Pro</span><span class="chip maybe">Other Qidi on Klipper</span><span class="chip maybe">Sovol SV08</span><span class="chip maybe">Voron, RatRig</span></div>
+<p class="fine" style="margin-top:16px">Green is tested. Grey should work and is waiting for a report.</p></div>
+<div><h2 style="font-size:32px">Tried it on yours?</h2><p class="sub" style="font-size:17px">The only test that matters is on a real printer, and I can only test the ones I own. A short report, working or not, helps every other owner decide.</p>
+<div class="cta" style="justify-content:flex-start"><a class="btn pri" href="https://github.com/rupokify/LayerDeck/issues/new?template=printer-report.yml">Send a printer report</a><a class="btn" href="https://github.com/rupokify/LayerDeck/wiki/Printer-compatibility">Compatibility list</a></div></div>
+</div></section>
+
+<section id="faq"><div class="wrap">
+<div class="kicker">Questions</div><h2>Good to know</h2>
+<div class="faq">
+<details><summary>Can it control or change my printer?</summary><p>No. It only reads. There are no pause or cancel buttons, and it has no way to send a command. If you switch your spools over to Spoolman, LayerDeck writes filament use and a spool's location to Spoolman, never to the printer.</p></details>
+<details><summary>Does anything leave my network?</summary><p>No. The data stays in a file on your machine, there are no accounts, and it sends nothing to the internet. It needs to reach your printer, and Spoolman if you use it.</p></details>
+<details><summary>Will it work with my printer?</summary><p>If your printer runs Klipper with Moonraker, very likely. Open <span class="mono">http://your-printer:7125/server/info</span> in a browser. If you see a reply, LayerDeck can use it. Printers that do not run Klipper, such as Bambu Lab on its own firmware, are not supported yet.</p></details>
+<details><summary>Where is my data, and how do I back it up?</summary><p>In one file, <span class="mono">layerdeck.sqlite3</span>, in the data volume or folder you chose. Copy that file while the app is stopped. The print history itself also stays on your printer, so it can always be re-imported.</p></details>
+<details><summary>Do I need Spoolman?</summary><p>No. LayerDeck can keep your spools itself. Spoolman is for people who already use it and want it to stay the one place spools live.</p></details>
+<details><summary>Can I use it away from home?</summary><p>Do not open its port to the internet directly. A VPN is the safest way, or put it behind an HTTPS reverse proxy. The README has working examples for Caddy and nginx.</p></details>
+<details><summary>Does it work on a phone or tablet?</summary><p>Yes. It is a web page with a layout for small screens. Open it on any device on the same network.</p></details>
+<details><summary>What is the licence?</summary><p>CC BY-NC-ND 4.0: free to use and share with credit for non-commercial purposes, with no modified versions. The source is public, but this is not an open-source licence.</p></details>
+</div>
+<div class="mini">
+<a href="https://github.com/rupokify/LayerDeck/wiki/Troubleshooting"><b>Can't reach my printer</b><span>Checks to try, step by step</span></a>
+<a href="https://github.com/rupokify/LayerDeck/wiki/Install-with-Docker"><b>It forgot my settings</b><span>Almost always a missing data volume</span></a>
+<a href="https://github.com/rupokify/LayerDeck/wiki/Spools-and-Spoolman"><b>Spools and Spoolman</b><span>How counting works, and fixing it</span></a>
+</div>
+</div></section>
+</main>
+
+<footer><div class="wrap"><div class="row"><div><a class="brand" href="#top"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 34 34"><defs><linearGradient id="layerdeck-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FF7A2F"/><stop offset="1" stop-color="#FFB070"/></linearGradient></defs><rect width="34" height="34" rx="9" fill="url(#layerdeck-bg)"/><path d="M9 22h16M10 17h14M12 12h10" stroke="#1A0E05" stroke-width="2.4" stroke-linecap="round" fill="none"/></svg>LayerDeck</a>
+<p>A local dashboard for Klipper and Moonraker printers. LayerDeck is an independent project and is not affiliated with or endorsed by Qidi or any printer maker.</p></div>
+<div class="fl"><a href="https://github.com/rupokify/LayerDeck">GitHub</a><a href="https://github.com/rupokify/LayerDeck/wiki">Wiki</a><a href="https://github.com/rupokify/LayerDeck/releases">Releases</a><a href="https://github.com/rupokify/LayerDeck/issues">Issues</a></div></div></div></footer>
+
+<script>
+(function () {
+  var root = document.documentElement, btn = document.getElementById('theme');
+  var saved = null; try { saved = localStorage.getItem('ld-site-theme'); } catch (e) {}
+  if (saved) root.setAttribute('data-theme', saved);
+  function dark() { var t = root.getAttribute('data-theme'); return t ? t === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches; }
+  var moon = btn.innerHTML, sun = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+  function paint() { btn.innerHTML = dark() ? sun : moon; }
+  btn.addEventListener('click', function () { var next = dark() ? 'light' : 'dark'; root.setAttribute('data-theme', next); try { localStorage.setItem('ld-site-theme', next); } catch (e) {} paint(); });
+  paint();
+
+  var tabs = document.querySelectorAll('.tab');
+  tabs.forEach(function (t) {
+    t.addEventListener('click', function () {
+      tabs.forEach(function (x) { var on = x === t; x.setAttribute('aria-selected', on ? 'true' : 'false'); var pnl = document.getElementById(x.getAttribute('aria-controls')); if (pnl) pnl.hidden = !on; });
+    });
+    t.addEventListener('keydown', function (e) {
+      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+      var list = Array.prototype.slice.call(tabs), i = list.indexOf(t) + (e.key === 'ArrowRight' ? 1 : -1);
+      var n = list[(i + list.length) % list.length]; n.focus(); n.click();
+    });
+  });
+  var $ = function (id) { return document.getElementById(id); };
+  function calc() {
+    if (!$('c-roll')) return;
+    var roll = parseFloat($('c-roll').value) || 0, empty = parseFloat($('c-empty').value) || 0, dens = parseFloat($('c-mat').value), dia = parseFloat($('c-dia').value);
+    var full = parseFloat($('c-new').value) || 1000, next = parseFloat($('c-next').value) || 0;
+    var left = Math.max(roll - empty, 0), area = Math.PI * Math.pow(dia / 20, 2), metres = left / (dens * area) / 100, after = left - next;
+    $('r-left').textContent = Math.round(left) + ' g'; $('r-len').textContent = Math.round(metres) + ' m';
+    var pct = Math.max(0, Math.min(100, left / full * 100)); $('r-pct').textContent = Math.round(pct) + '%'; $('r-bar').style.width = pct + '%';
+    $('r-after').textContent = (after >= 0 ? Math.round(after) : 0) + ' g';
+    var v = $('r-verdict');
+    if (next <= 0) { v.className = 'verdict'; v.textContent = 'Enter the weight of your next print to see if it fits.'; }
+    else if (after >= 0) { v.className = 'verdict'; v.textContent = 'Yes, the next print fits, with ' + Math.round(after) + ' g to spare.'; }
+    else { v.className = 'verdict no'; v.textContent = 'Not quite: you are short by ' + Math.round(-after) + ' g. Swap the spool or plan a pause.'; }
+  }
+  ['c-roll', 'c-empty', 'c-mat', 'c-dia', 'c-new', 'c-next'].forEach(function (id) { var el = $(id); if (el) { el.addEventListener('input', calc); el.addEventListener('change', calc); } });
+  calc();
+  document.querySelectorAll('.copy').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var text = b.getAttribute('data-copy');
+      (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy'; }, 1600); }, function () { b.textContent = 'Press Ctrl+C'; });
+    });
+  });
+})();
+</script>
+</body>
+</html>
