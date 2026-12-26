@@ -27,7 +27,7 @@ port, for example `192.168.1.50:4408`.
 
 | | Printers |
 |---|---|
-| **Tested** | Qidi Plus 5 (built and tested on it), Qidi Q1 Pro (confirmed working by a user) |
+| **Tested** | Qidi Plus 5, Qidi Q1 Pro |
 | **Expected to work, not tested** | Other Qidi printers on QIDI's Klipper-based firmware (for example Plus 4, X-Max 3, X-Plus 3). Printers that ship with Moonraker, such as the Sovol SV08. Printers you have set up yourself with Klipper and Moonraker, such as Voron and RatRig builds. |
 | **May work, depends on the firmware** | Printers that offer Klipper as an option or in a modified firmware (for example some Creality K1 and Elegoo Neptune 4 setups). Check with the quick test above. |
 | **Not supported** | **Bambu Lab printers (X1, P1, A1 and so on):** they use their own protocol, not Moonraker. **Prusa printers** (PrusaLink). **OctoPrint-only** setups. **Printers on Marlin firmware** without Moonraker (many stock Ender-style printers). Printers that only work through their maker's cloud app. |
