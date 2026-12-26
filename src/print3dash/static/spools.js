@@ -25,7 +25,8 @@
     : tone === "low" ? `<span class="sptag" style="background:var(--runbg);color:var(--acct)">${icon("warn", 13, 2)}Running low</span>` : "");
   const dateStr = (ts) => (ts ? new Date(ts * 1000).toLocaleDateString([], { day: "numeric", month: "short" }) : "");
   const isoDay = (ts) => { const d = new Date(ts * 1000); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
-  const metaLine = (s) => `${s.last_weighed ? `Weighed ${dateStr(s.last_weighed)}` : s.start_g >= s.net_g && !s.prints ? "New, unopened" : "Estimated"}${s.bought ? ` · bought ${dateStr(s.bought)}` : ""}${s.price != null ? ` · ${money(s.price)}` : ""}`;
+  const smMeta = (s) => [s.location ? `Location: ${s.location}` : "", s.price != null ? money(s.price) : "", s.prints ? `${s.prints} print${s.prints === 1 ? "" : "s"} here` : ""].filter(Boolean).join(" · ") || "From Spoolman";
+  const metaLine = (s) => s.mode === "spoolman" ? smMeta(s) : `${s.last_weighed ? `Weighed ${dateStr(s.last_weighed)}` : s.start_g >= s.net_g && !s.prints ? "New, unopened" : "Estimated"}${s.bought ? ` · bought ${dateStr(s.bought)}` : ""}${s.price != null ? ` · ${money(s.price)}` : ""}`;
 
   // ---------------------------------------------------------------- a small dialog
   function dialog(html, { label = "Dialog", onClose } = {}) {
@@ -44,6 +45,16 @@
     return { el: back.firstElementChild, close };
   }
   const showErr = (el, msg) => { el.textContent = msg; el.hidden = !msg; };
+
+  // the strip at the top of the spool pages when Spoolman is the home of the spools
+  function smBanner(sm) {
+    if (!sm) return "";
+    const bits = [];
+    if (sm.connected === false) bits.push(`<div class="notice" role="alert">Can't reach Spoolman at ${esc(sm.url)}. ${sm.as_of ? `Showing the amounts as they were ${when(sm.as_of)}. ` : ""}${sm.pending ? `${sm.pending} finished print${sm.pending === 1 ? " is" : "s are"} waiting to be sent to it. ` : ""}Trying again every few seconds.</div>`);
+    else if (sm.pending) bits.push(`<div class="card" style="padding:12px 16px;display:flex;gap:10px;align-items:center;color:var(--mut)">${icon("info", 16)}<span>${sm.pending} finished print${sm.pending === 1 ? "" : "s"} will be sent to Spoolman in a moment.</span></div>`);
+    if (sm.conflicts && sm.conflicts.length) bits.push(`<div class="notice" role="alert">More than one spool in Spoolman has the location "${esc(sm.conflicts[0])}". Only one spool can be on a printer, so change the others in Spoolman.</div>`);
+    return bits.join("");
+  }
 
   // ---------------------------------------------------------------- the list
   let filter = "all";
@@ -85,11 +96,12 @@
       const s = p.spool ? spoolOf(p.spool) : null;
       return `<div style="display:flex;align-items:center;gap:8px;min-width:0">${dot(p.color)}<span style="font-weight:600">${esc(p.name)}</span>${s ? `<span class="muted ellipsis">${esc(s.material)} ${esc(s.color_name)}</span><span style="margin-left:auto;white-space:nowrap"><span class="mono">${fmt(s.left_g)}</span><span class="muted" style="margin-left:3px">g</span></span>` : `<span class="muted">No spool loaded</span>`}</div>`;
     }).join("");
-    const lowNames = T.low.map((id) => spoolOf(id)).filter(Boolean).map((s) => s.name + (s.color_name ? " " + s.color_name.toLowerCase() : ""));
+    const lowNames = T.low.map((id) => spoolOf(id)).filter(Boolean).map((s) => s.name + (s.color_name && !s.color_name.startsWith("#") ? " " + s.color_name.toLowerCase() : ""));
     const kpi = (label, big, unit, tag, note) => `<div class="card spkpi"><span class="muted">${label}</span><div><span class="mono" style="font-size:40px;font-weight:500;line-height:1">${big}</span>${unit ? ` <span class="muted" style="font-size:16px">${unit}</span>` : ""}</div>${tag}${note ? `<div class="muted" style="font-size:12px;line-height:1.5">${note}</div>` : ""}</div>`;
     const withoutNames = T.without.map((p) => p.name);
     return `<header class="head"><div><h1>Spools</h1><div class="muted">${live.length} spool${live.length === 1 ? "" : "s"} · ${(T.left_g / 1000).toFixed(2)} kg of filament left${counts.archived ? ` · ${counts.archived} archived` : ""}</div></div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn primary" href="#/spools/new" style="border-radius:999px">${icon("plus", 16, 2.4)}Add spool</a></div></header>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">${d.mode === "spoolman" ? `<a class="btn primary" href="${esc(d.spoolman.url)}" target="_blank" rel="noopener" style="border-radius:999px">Open Spoolman${icon("chev", 14, 2.2).replace("<svg", '<svg style="transform:rotate(-90deg)"')}</a>` : `<a class="btn primary" href="#/spools/new" style="border-radius:999px">${icon("plus", 16, 2.4)}Add spool</a>`}</div></header>
+      ${smBanner(d.spoolman)}
       <section class="spkpis">
         <div class="card spkpi"><span class="muted">Filament left, in total</span><div><span class="mono" style="font-size:40px;font-weight:500;line-height:1">${(T.left_g / 1000).toFixed(2)}</span> <span class="muted" style="font-size:16px">kg</span></div><span class="sptag" style="background:var(--goodbg);color:var(--good);align-self:flex-start">across ${T.count} spool${T.count === 1 ? "" : "s"}</span><div style="display:flex;height:10px;border-radius:5px;overflow:hidden;gap:2px;box-shadow:inset 0 1px 2px rgba(0,0,0,.2)">${segs}</div></div>
         ${kpi("Loaded on printers", T.loaded, `of ${T.printers} printer${T.printers === 1 ? "" : "s"}`, withoutNames.length ? `<span class="sptag" style="background:var(--runbg);color:var(--acct);align-self:flex-start">${esc(withoutNames.length > 2 ? `${withoutNames.length} printers have none` : withoutNames.join(" and ") + " " + (withoutNames.length === 1 ? "has" : "have") + " none")}</span>` : `<span class="sptag" style="background:var(--goodbg);color:var(--good);align-self:flex-start">every printer has one</span>`, "Prints on a printer with no spool are not counted.")}
@@ -104,7 +116,7 @@
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">${chips}<span class="muted" style="margin-left:auto;font-size:13px">Loaded first, then by most left</span></div>
         ${pick.length ? `<div class="spgrid">${pick.map(spoolCard).join("")}</div>` : `<div class="empty">Nothing here.</div>`}
       </section>
-      <div class="muted" style="font-size:12px;line-height:1.6;padding:2px 4px">Amounts are the printer's own filament counts added up, so they can be a few percent off. Weigh a spool on a scale and use <strong style="color:var(--text)">Weigh and correct</strong> to fix it. Nothing here is sent to a printer.</div>`;
+      ${d.mode === "spoolman" ? `<div class="muted" style="font-size:12px;line-height:1.6;padding:2px 4px">These spools live in Spoolman${d.spoolman.version ? ` ${esc(d.spoolman.version)}` : ""}. Add, edit, weigh, archive and delete them there. Print3Dash tells Spoolman how much each finished print used, and sets a spool's location to the printer's name when you load it. Nothing is sent to a printer.</div>` : `<div class="muted" style="font-size:12px;line-height:1.6;padding:2px 4px">Amounts are the printer's own filament counts added up, so they can be a few percent off. Weigh a spool on a scale and use <strong style="color:var(--text)">Weigh and correct</strong> to fix it. Nothing here is sent to a printer.</div>`}`;
   }
 
   function emptyHtml() {
@@ -124,7 +136,7 @@
     state.settings.spools = d.spools.filter((s) => !s.archived).length;
     if (state.page !== "spools") return;
     const main = $("#main");
-    if (!d.spools.length) { main.innerHTML = emptyHtml(); return; }
+    if (!d.spools.length) { main.innerHTML = d.mode === "spoolman" ? `<header class="head"><div><h1>Spools</h1><div class="muted">Kept in Spoolman</div></div></header>${smBanner(d.spoolman)}<div class="empty">Spoolman has no spools yet. <a href="${esc(d.spoolman.url)}" target="_blank" rel="noopener">Add one in Spoolman</a> and it will appear here.</div>` : emptyHtml(); return; }
     const y = window.scrollY;
     main.innerHTML = listHtml(d);
     wireList(d);
@@ -181,6 +193,7 @@
 
   async function spoolForm(editId) {
     const d = editId ? await api(`/api/spools/${editId}`) : await api("/api/spools");
+    if (d.mode === "spoolman") return go("#/spools");
     const printers = d.printers;
     const f = editId ? fromSpool(d.spool) : blank();
     const title = editId ? "Edit spool" : "Add a spool";
@@ -218,7 +231,7 @@
   // ---------------------------------------------------------------- one spool
   function loadDialog(s, printers, reload) {
     const chips = printers.map((p) => `<button type="button" class="spchip" data-pick="${p.id}">${dot(p.color, 10)}${esc(p.name)}${p.spool && p.spool !== s.id ? `<span class="muted" style="font-size:11px">has one</span>` : ""}</button>`).join("");
-    const dlg = dialog(`<h2 class="dlgh">Load ${esc(s.name)}</h2><div class="muted" style="line-height:1.5">Pick the printer this spool is on. Finished prints on that printer are taken off it from now on. Anything already on that printer is taken off.</div>
+    const dlg = dialog(`<h2 class="dlgh">Load ${esc(s.name)}</h2><div class="muted" style="line-height:1.5">Pick the printer this spool is on. Finished prints on that printer are taken off it from now on. Anything already on that printer is taken off.${s.mode === "spoolman" ? " In Spoolman the spool's location is set to the printer's name, and put back when you unload it." : ""}</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0">${chips}</div><div class="notice" id="dlg-err" role="alert" hidden></div><div class="dlgfoot"><button type="button" class="btn" data-close>Cancel</button></div>`, { label: "Load on a printer" });
     dlg.el.querySelectorAll("[data-pick]").forEach((b) => (b.onclick = async () => {
       try { await send("POST", `/api/spools/${s.id}/load`, { printer_id: Number(b.dataset.pick) }); dlg.close(); reload(); } catch (e) { showErr($("#dlg-err"), e.message); }
@@ -270,7 +283,7 @@
   async function spoolDetail(id) {
     const d = await api(`/api/spools/${id}`);
     if (state.page !== "spools") return;
-    const s = d.spool, printers = d.printers;
+    const s = d.spool, printers = d.printers, sm = d.mode === "spoolman";
     const reload = () => spoolDetail(id);
     const prints = d.prints.map((p) => ({ ts: p.end, html: `<div class="sprow"><div style="width:44px;height:44px;border-radius:10px;flex:0 0 44px;overflow:hidden;background:${layered(p.material)};box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)">${p.thumb ? `<img alt="" src="${thumb(p.thumb, p.printer_id)}" style="width:100%;height:100%;object-fit:contain;background:var(--card2)">` : ""}</div>
         <div style="flex:1;min-width:0"><a href="#/p/${p.printer_id}/print/${encodeURIComponent(p.id)}" class="ellipsis" style="display:block;font-weight:600;color:inherit;text-decoration:none">${esc(p.name)}</a><div class="muted" style="font-size:12px">${p.running ? "Printing now" : when(p.end)}${p.manual ? " · picked by hand" : ""}</div></div>
@@ -286,7 +299,7 @@
     const loaded = s.printer
       ? `<div style="display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:14px;background:var(--card2);border:1px solid var(--line);flex-wrap:wrap">${dot(s.printer.color, 12)}<div style="flex:1;min-width:140px"><div style="font-weight:600">Loaded on ${esc(s.printer.name)}</div><div class="muted" style="font-size:12px">since ${dateStr(s.printer.since)} · prints are taken off it</div></div><button type="button" class="btn" id="unload" style="padding:8px 12px">${icon("unload", 14, 2)}Unload</button></div>`
       : s.archived ? "" : `<div style="display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:14px;border:1.5px dashed var(--plate);flex-wrap:wrap"><span class="muted">${icon("box", 22, 1.6)}</span><div style="flex:1;min-width:140px"><div style="font-weight:600">In storage</div><div class="muted" style="font-size:12px">Not on a printer, so no prints are counted.</div></div><button type="button" class="btn" id="loadbtn" style="padding:8px 12px">${icon("swap", 14, 2)}Load on a printer</button></div>`;
-    $("#main").innerHTML = `<div style="display:flex;flex-direction:column;gap:6px;min-width:0"><a href="#/spools" style="display:inline-flex;align-items:center;gap:6px;font-weight:600;text-decoration:none">${icon("back", 16, 2.2)}Spools</a>
+    $("#main").innerHTML = `${smBanner(d.spoolman)}<div style="display:flex;flex-direction:column;gap:6px;min-width:0"><a href="#/spools" style="display:inline-flex;align-items:center;gap:6px;font-weight:600;text-decoration:none">${icon("back", 16, 2.2)}Spools</a>
         <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap"><h1 style="overflow-wrap:anywhere">${esc(s.name)}</h1>${matTag(s.material)}<span class="sptag neutral">${swatchDot(s.color_hex, 10)}${esc(s.color_name || "No colour name")}</span>${s.archived ? `<span class="sptag neutral muted">Archived</span>` : ""}</div>
         <div class="muted">${[`${s.diameter} mm`, s.bought ? `bought ${dateStr(s.bought)}` : "no purchase date", s.price != null ? `${money(s.price)}, ${money(s.per_kg)} a kilo` : "no price set", s.notes ? esc(s.notes) : ""].filter(Boolean).join(" · ")}</div></div>
       <div style="display:flex;gap:22px;flex-wrap:wrap;align-items:flex-start">
@@ -299,17 +312,19 @@
             <div class="tile"><div class="k">Prints</div><div class="mono" style="font-size:20px;margin-top:2px">${s.prints}</div></div>
             <div class="tile"><div class="k">Left is worth</div><div class="mono" style="font-size:20px;margin-top:2px">${s.price != null ? money((s.left_g / s.net_g) * s.price) : "–"}</div></div></div>
           <div style="display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:16px">${loaded}
-            <button type="button" class="btn" id="weigh" style="background:var(--acc);color:var(--onacc);justify-content:center;padding:12px 16px">${icon("scale", 16)}Weigh and correct</button>
+            ${sm ? `<a class="btn" href="${esc(s.url)}" target="_blank" rel="noopener" style="background:var(--acc);color:var(--onacc);justify-content:center;padding:12px 16px">Open in Spoolman</a><div class="muted" style="font-size:12px;line-height:1.5;text-align:center">Edit, weigh, archive and delete happen in Spoolman.</div>` : `<button type="button" class="btn" id="weigh" style="background:var(--acc);color:var(--onacc);justify-content:center;padding:12px 16px">${icon("scale", 16)}Weigh and correct</button>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><a class="btn" href="#/spools/${s.id}/edit" style="justify-content:center">${icon("edit", 16, 2)}Edit</a><button type="button" class="btn" id="arch" style="justify-content:center">${icon("archive", 16)}${s.archived ? "Restore" : "Archive"}</button></div>
-            <button type="button" id="del" class="linkbtn" style="align-self:center;margin-top:4px">Delete this spool…</button></div></div>
+            <button type="button" id="del" class="linkbtn" style="align-self:center;margin-top:4px">Delete this spool…</button>`}</div></div>
         <div style="flex:1 1 520px;min-width:0;display:flex;flex-direction:column;gap:16px">
           <div class="card" style="display:flex;flex-direction:column;gap:12px;padding:22px"><div class="between">${h2("trend", "Filament left over time")}<span style="display:flex;gap:14px;font-size:12px;color:var(--mut);align-items:center"><span style="display:inline-flex;align-items:center;gap:6px"><span style="width:14px;height:3px;border-radius:2px;background:var(--acc)"></span>Counted from prints</span><span style="display:inline-flex;align-items:center;gap:6px"><span style="width:9px;height:9px;transform:rotate(45deg);background:var(--cyan)"></span>Weighed</span></span></div>${U.stepChart(d.series, s.net_g, Date.now() / 1000)}</div>
           <div class="card" style="display:flex;flex-direction:column;gap:2px;padding:22px 22px 10px"><div class="between" style="padding-bottom:10px">${h2("list", "What came off this spool", "c")}<span class="mono muted" style="font-size:12px">newest first</span></div>${rows}</div></div></div>`;
     if ($("#unload")) $("#unload").onclick = async () => { await send("POST", `/api/spools/${id}/unload`); reload(); };
     if ($("#loadbtn")) $("#loadbtn").onclick = () => loadDialog(s, printers, reload);
-    $("#weigh").onclick = () => weighDialog(s, reload);
-    $("#arch").onclick = async () => { await send("PATCH", `/api/spools/${id}`, { archived: !s.archived }); reload(); };
-    $("#del").onclick = () => confirmDelete(s);
+    if (!sm) {
+      $("#weigh").onclick = () => weighDialog(s, reload);
+      $("#arch").onclick = async () => { await send("PATCH", `/api/spools/${id}`, { archived: !s.archived }); reload(); };
+      $("#del").onclick = () => confirmDelete(s);
+    }
     every(async () => { if (!document.querySelector(".dlg-back") && state.page === "spools" && location.hash === `#/spools/${id}`) reload(); }, 15000);
   }
 
@@ -380,6 +395,76 @@
     return `<a href="#/spools/${sp.id}" class="sprowcard" style="position:relative;z-index:2;${short || low ? "background:var(--runbg)" : ""}">${U.reel(sp.color_hex, sp.pct, 46)}<span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:6px"><span style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><span style="font-weight:600" class="ellipsis">${esc(sp.material)} ${esc(sp.color_name)}</span><span style="white-space:nowrap"><span class="mono" style="font-weight:500">${fmt(sp.left_g)}</span><span class="muted" style="margin-left:3px">g</span></span></span>${U.toneBar(sp.pct, sp.tone, 6)}${short ? `<span style="display:flex;gap:6px;align-items:center;color:var(--bad);font-size:12px;font-weight:600">${icon("warn", 13, 2)}Short by ${fmt(sp.short_g)} g for this print</span>` : low ? `<span style="display:flex;gap:6px;align-items:center;color:var(--acct);font-size:12px;font-weight:600">${icon("warn", 13, 2)}Running low</span>` : ""}</span></a>`;
   }
 
-  Object.assign(P3D, { spoolCard: printSpoolCard, wireSpoolCard, spoolStrip, spoolRow });
+
+  // ---------------------------------------------------------------- where do spools live? (Manage printers)
+  async function spoolSourceCard(el) {
+    let st = await api("/api/spoolman");
+    const paint = () => {
+      const sm = st.mode === "spoolman";
+      const choice = (on, title, text, badge) => `<div class="choice ${on ? "on" : ""}" style="cursor:default"><span style="font-weight:600">${title} ${on ? `<span class="chip printing" style="margin-left:6px">${badge}</span>` : ""}</span><span class="muted" style="font-size:12px;line-height:1.5">${text}</span></div>`;
+      const status = sm ? (st.connected === false ? `<span style="color:var(--bad)">● Can't reach Spoolman. ${esc(st.error || "")}</span>`
+        : `<span style="color:var(--good)">● Connected</span><span class="muted"> · Spoolman ${esc(st.version || "")} · ${st.spools} spool${st.spools === 1 ? "" : "s"}${st.pending ? ` · ${st.pending} print${st.pending === 1 ? "" : "s"} waiting to be sent` : ""}</span>`) : "";
+      el.innerHTML = `${h2("spool", "Where do spools live?", "p")}
+        <div class="muted" style="line-height:1.55;max-width:680px">Spools are kept in one place at a time, so nothing is ever counted twice. Your choice applies to every printer.</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px">
+          ${choice(!sm, "Built into Print3Dash", "Add and weigh spools here. The app counts every finished print off the spool that is loaded.", "In use")}
+          ${choice(sm, "Spoolman", "Spoolman keeps the spools and how much is left. Print3Dash shows them, tells Spoolman what each print used, and keeps the loaded spool in step through the spool's location.", "In use")}</div>
+        <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end">
+          <label class="field" style="font-size:12px;color:var(--mut);flex:1 1 280px;max-width:420px">Spoolman address<input class="input wide" id="sm-url" value="${esc(st.url)}" placeholder="http://192.168.1.20:7912" autocomplete="off" spellcheck="false"></label>
+          <button type="button" class="btn" id="sm-test">Test connection</button>
+          <label class="field" style="font-size:12px;color:var(--mut)">Storage location<input class="input" id="sm-store" value="${esc(st.storage)}" style="width:140px" maxlength="40"></label></div>
+        <label class="switchrow" style="max-width:520px"><span><span style="font-weight:600">Tell Spoolman what each print used</span><br><span class="muted" style="font-size:12px;line-height:1.5">When a print ends, its grams are taken off the spool in Spoolman, once. Printers that already report to Spoolman by themselves are left alone.</span></span><input type="checkbox" id="sm-report" ${st.report ? "checked" : ""}></label>
+        <div id="sm-msg" role="status" style="font-size:13px;min-height:18px">${status}</div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap"><button type="button" class="btn primary" id="sm-switch" style="border-radius:999px">${sm ? "Use the built-in spools instead" : "Use Spoolman"}</button></div>
+        ${st.builtin_spools ? `<div style="border-top:1px solid var(--line);padding-top:14px;display:flex;flex-direction:column;gap:10px"><div><div style="font-weight:600">Copy your spools into Spoolman</div><div class="muted" style="font-size:13px;line-height:1.5;max-width:680px">You have ${st.builtin_spools} spool${st.builtin_spools === 1 ? "" : "s"} in Print3Dash that Spoolman does not have yet. Copying creates them there once, with what is left on each. Look at the plan first. Nothing is written until you confirm.</div></div>
+          <div><button type="button" class="btn" id="sm-preview">Preview the copy</button></div><div id="sm-plan"></div></div>` : ""}`;
+      wire();
+    };
+    const msg = (html, tone) => { const m = el.querySelector("#sm-msg"); m.style.color = tone || "var(--text)"; m.innerHTML = html; };
+    const save = async (body) => { st = await send("PUT", "/api/spoolman", body); state.settings.spool_mode = st.mode; paint(); };
+    function wire() {
+      const url = () => el.querySelector("#sm-url").value;
+      el.querySelector("#sm-test").onclick = async () => {
+        msg("Testing…", "var(--mut)");
+        try { const r = await send("POST", "/api/spoolman/test", { url: url() }); msg(`<span style="color:var(--good)">● Connected</span> <span class="muted">· Spoolman ${esc(r.version)} · ${r.spools} spool${r.spools === 1 ? "" : "s"} at ${esc(r.url)}</span>`); }
+        catch (e) { msg(esc(e.message), "var(--bad)"); }
+      };
+      el.querySelector("#sm-store").onchange = async () => { try { await save({ storage: el.querySelector("#sm-store").value }); } catch (e) { msg(esc(e.message), "var(--bad)"); } };
+      el.querySelector("#sm-report").onchange = async () => { try { await save({ report: el.querySelector("#sm-report").checked }); } catch (e) { msg(esc(e.message), "var(--bad)"); } };
+      el.querySelector("#sm-switch").onclick = async () => {
+        if (st.mode === "spoolman") { try { await save({ mode: "builtin" }); } catch (e) { msg(esc(e.message), "var(--bad)"); } return; }
+        const dlg = dialog(`<h2 class="dlgh">Use Spoolman for your spools?</h2><div class="muted" style="line-height:1.6">From now on Spoolman is where spools are added, edited, weighed and archived. Print3Dash will:
+          <ul style="margin:8px 0 0;padding-left:20px"><li>show Spoolman's spools and how much is left on each,</li><li>set a spool's <strong style="color:var(--text)">location</strong> in Spoolman to the printer's name when you load it, and put it back when you unload it,</li><li>tell Spoolman how many grams each finished print used.</li></ul>
+          <div style="margin-top:10px">Your printers are still only read. The spools you made in Print3Dash are kept and come back if you switch back.</div></div>
+          <div class="notice" id="dlg-err" role="alert" hidden></div><div class="dlgfoot"><button type="button" class="btn" data-close>Cancel</button><button type="button" class="btn primary" id="sm-go" style="border-radius:12px">Switch to Spoolman</button></div>`, { label: "Use Spoolman" });
+        dlg.el.querySelector("#sm-go").onclick = async () => {
+          try { await save({ mode: "spoolman", url: url(), storage: el.querySelector("#sm-store").value, report: el.querySelector("#sm-report").checked }); dlg.close(); }
+          catch (e) { showErr(dlg.el.querySelector("#dlg-err"), e.message); }
+        };
+      };
+      const prev = el.querySelector("#sm-preview");
+      if (prev) prev.onclick = async () => {
+        const box = el.querySelector("#sm-plan");
+        if (!url().trim()) { box.innerHTML = `<div class="notice">Type the Spoolman address above first.</div>`; return; }
+        box.innerHTML = `<span class="muted">Working out the plan…</span>`;
+        try {
+          if (url() !== st.url) await send("PUT", "/api/spoolman", { url: url() });
+          const r = await send("POST", "/api/spoolman/copy-in", { apply: false });
+          const rows = r.plan.map((p) => `<div class="kv" style="padding:8px 0"><span style="color:var(--text)">${esc(p.name)}</span><span class="mono" style="text-align:right">${p.action === "copy" ? `${fmt(p.left_g)} g → ${esc(p.location)}` : esc(p.action)}</span></div>`).join("");
+          box.innerHTML = `<div class="card" style="padding:14px 16px;background:var(--card2);box-shadow:none;display:flex;flex-direction:column;gap:6px">${rows}</div>
+            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px">${r.copied ? `<button type="button" class="btn primary" id="sm-apply" style="border-radius:999px">Copy ${r.copied} spool${r.copied === 1 ? "" : "s"} into Spoolman</button>` : `<span class="muted">Nothing new to copy.</span>`}<span class="muted" style="font-size:12px">Spools that share a brand, name, material and colour share one filament in Spoolman.</span></div><div id="sm-applymsg" role="status" style="margin-top:8px;font-size:13px"></div>`;
+          const go2 = box.querySelector("#sm-apply");
+          if (go2) go2.onclick = async () => {
+            go2.disabled = true;
+            try { const d = await send("POST", "/api/spoolman/copy-in", { apply: true }); st = await api("/api/spoolman"); paint(); msg(`<span style="color:var(--good)">Copied ${d.copied} spool${d.copied === 1 ? "" : "s"} into Spoolman.</span>`); }
+            catch (e) { box.querySelector("#sm-applymsg").style.color = "var(--bad)"; box.querySelector("#sm-applymsg").textContent = e.message; go2.disabled = false; }
+          };
+        } catch (e) { box.innerHTML = `<div class="notice">${esc(e.message)}</div>`; }
+      };
+    }
+    paint();
+  }
+
+  Object.assign(P3D, { spoolSourceCard, spoolCard: printSpoolCard, wireSpoolCard, spoolStrip, spoolRow });
   Object.assign(P3D.pages, { spools: spoolsPage });
 })();

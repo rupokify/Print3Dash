@@ -53,6 +53,17 @@ CREATE TABLE IF NOT EXISTS spool_adjust (
 );
 CREATE INDEX IF NOT EXISTS spool_adjust_spool ON spool_adjust(spool_id, ts);
 CREATE TABLE IF NOT EXISTS job_spool (printer_id INTEGER NOT NULL, job_id TEXT NOT NULL, spool_id INTEGER, PRIMARY KEY (printer_id, job_id));
+CREATE TABLE IF NOT EXISTS sm_loads (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, spool_id INTEGER NOT NULL, printer_id INTEGER NOT NULL,
+  loaded REAL NOT NULL, unloaded REAL, prev_location TEXT
+);
+CREATE INDEX IF NOT EXISTS sm_loads_printer ON sm_loads(printer_id, loaded);
+CREATE TABLE IF NOT EXISTS sm_job_spool (printer_id INTEGER NOT NULL, job_id TEXT NOT NULL, spool_id INTEGER, PRIMARY KEY (printer_id, job_id));
+CREATE TABLE IF NOT EXISTS sm_reported (
+  printer_id INTEGER NOT NULL, job_id TEXT NOT NULL, spool_id INTEGER NOT NULL, grams REAL NOT NULL, ts REAL NOT NULL,
+  by_moonraker INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (printer_id, job_id)
+);
+CREATE TABLE IF NOT EXISTS sm_copy (builtin_id INTEGER PRIMARY KEY, sm_id INTEGER NOT NULL);
 """
 
 JOB_COLUMNS = ("job_id, filename, status, start_time, end_time, print_duration, total_duration, filament_used_mm, "
@@ -175,7 +186,7 @@ class Database:
 
     def delete_printer(self, printer_id: int) -> None:
         with self.lock:
-            for table in ("samples", "jobs", "spool_loads", "job_spool"):
+            for table in ("samples", "jobs", "spool_loads", "job_spool", "sm_loads", "sm_job_spool", "sm_reported"):
                 self.conn.execute(f"DELETE FROM {table} WHERE printer_id=?", (printer_id,))
             self.conn.execute("DELETE FROM printers WHERE id=?", (printer_id,))
             self.conn.commit()
@@ -313,6 +324,63 @@ class Database:
             else:
                 self.conn.execute("INSERT INTO job_spool(printer_id, job_id, spool_id) VALUES (?, ?, ?) "
                                   "ON CONFLICT(printer_id, job_id) DO UPDATE SET spool_id=excluded.spool_id", (printer_id, job_id, spool_id))
+            self.conn.commit()
+
+    # ---- Spoolman mode: the app's side of it (which spool is on which printer, which print used which, what has been sent)
+    def sm_loads(self) -> list[dict]:
+        with self.lock:
+            return [dict(r) for r in self.conn.execute("SELECT * FROM sm_loads ORDER BY loaded")]
+
+    def sm_load(self, spool_id: int, printer_id: int, now: float, prev_location: str | None = None) -> None:
+        with self.lock:
+            self.conn.execute("UPDATE sm_loads SET unloaded=? WHERE unloaded IS NULL AND (printer_id=? OR spool_id=?)", (now, printer_id, spool_id))
+            self.conn.execute("INSERT INTO sm_loads(spool_id, printer_id, loaded, prev_location) VALUES (?, ?, ?, ?)", (spool_id, printer_id, now, prev_location))
+            self.conn.commit()
+
+    def sm_unload(self, spool_id: int | None = None, printer_id: int | None = None, now: float = 0.0) -> None:
+        with self.lock:
+            if spool_id is not None:
+                self.conn.execute("UPDATE sm_loads SET unloaded=? WHERE unloaded IS NULL AND spool_id=?", (now, spool_id))
+            if printer_id is not None:
+                self.conn.execute("UPDATE sm_loads SET unloaded=? WHERE unloaded IS NULL AND printer_id=?", (now, printer_id))
+            self.conn.commit()
+
+    def sm_job_spools(self) -> dict[tuple[int, str], int | None]:
+        with self.lock:
+            return {(r["printer_id"], r["job_id"]): r["spool_id"] for r in self.conn.execute("SELECT * FROM sm_job_spool")}
+
+    def set_sm_job_spool(self, printer_id: int, job_id: str, spool_id: int | None, auto: bool = False) -> None:
+        with self.lock:
+            if auto:
+                self.conn.execute("DELETE FROM sm_job_spool WHERE printer_id=? AND job_id=?", (printer_id, job_id))
+            else:
+                self.conn.execute("INSERT INTO sm_job_spool(printer_id, job_id, spool_id) VALUES (?, ?, ?) "
+                                  "ON CONFLICT(printer_id, job_id) DO UPDATE SET spool_id=excluded.spool_id", (printer_id, job_id, spool_id))
+            self.conn.commit()
+
+    def sm_reported(self) -> dict[tuple[int, str], dict]:
+        with self.lock:
+            return {(r["printer_id"], r["job_id"]): dict(r) for r in self.conn.execute("SELECT * FROM sm_reported")}
+
+    def set_sm_reported(self, printer_id: int, job_id: str, spool_id: int, grams: float, ts: float, by_moonraker: bool = False) -> None:
+        with self.lock:
+            self.conn.execute("INSERT INTO sm_reported(printer_id, job_id, spool_id, grams, ts, by_moonraker) VALUES (?, ?, ?, ?, ?, ?) "
+                              "ON CONFLICT(printer_id, job_id) DO UPDATE SET spool_id=excluded.spool_id, grams=excluded.grams, ts=excluded.ts, by_moonraker=excluded.by_moonraker",
+                              (printer_id, job_id, spool_id, grams, ts, 1 if by_moonraker else 0))
+            self.conn.commit()
+
+    def del_sm_reported(self, printer_id: int, job_id: str) -> None:
+        with self.lock:
+            self.conn.execute("DELETE FROM sm_reported WHERE printer_id=? AND job_id=?", (printer_id, job_id))
+            self.conn.commit()
+
+    def sm_copy_map(self) -> dict[int, int]:
+        with self.lock:
+            return {r["builtin_id"]: r["sm_id"] for r in self.conn.execute("SELECT * FROM sm_copy")}
+
+    def set_sm_copy(self, builtin_id: int, sm_id: int) -> None:
+        with self.lock:
+            self.conn.execute("INSERT INTO sm_copy(builtin_id, sm_id) VALUES (?, ?) ON CONFLICT(builtin_id) DO UPDATE SET sm_id=excluded.sm_id", (builtin_id, sm_id))
             self.conn.commit()
 
     # ---- settings

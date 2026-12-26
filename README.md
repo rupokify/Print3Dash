@@ -12,6 +12,7 @@ details (fans, sensors, bed mesh, files, timelapses).
   print runs. Prints the app didn't watch are labelled "not recorded".
 - **Timelapses.** If your printer saved a timelapse of a print, it plays right on that print's page.
 - **Spools.** Add the spools you buy, say which printer each is on, and the app keeps count of how much filament is left on every spool and in total. Every print is taken off the spool that was loaded, a spool can be weighed to correct the count, and the print page shows which spool it used and what it cost. It warns when a spool will not last the print that is running. This is the app's own bookkeeping and never sends anything to a printer.
+- **Spoolman.** Already run [Spoolman](https://github.com/Donkie/Spoolman)? Switch the spools over to it under Manage printers. Spoolman then keeps the spools and how much is left; Print3Dash shows them, tells Spoolman how much each finished print used, and keeps the loaded spool in step with the spool's location in Spoolman. Spools live in one place at a time, so nothing is counted twice, and your built-in spools can be copied into Spoolman once.
 - **Several printers.** Add as many as you have (up to 24). Each gets its own dashboard, and *All printers* shows them side by side.
 - **Login.** The first time you open the dashboard it asks you to create a user name and password. After that it asks you to sign in. See [Login](#login).
 - **Runs anywhere.** Python, or Docker on a NAS. It is not installed on the printer.
@@ -57,6 +58,19 @@ Dark mode and phone layouts:
 | Dark | Phone |
 |---|---|
 | ![The overview in dark mode](docs/screenshots/overview-dark.png) | <img src="docs/screenshots/overview-phone.png" width="260" alt="The overview on a phone"> |
+
+## Spoolman
+
+Print3Dash can keep your spools in its own database (the default) or use [Spoolman](https://github.com/Donkie/Spoolman) instead. Choose under **Manage printers, Where do spools live?**. Only one is in use at a time.
+
+When Spoolman is in use:
+
+- **Spoolman owns the spools.** Add, edit, weigh, archive and delete them in Spoolman. Print3Dash shows them, with how much is left, and links to them.
+- **Loading a spool** in Print3Dash sets the spool's *location* in Spoolman to the printer's name. Unloading puts it back where it was, or on the storage shelf you name in the settings. If you change a spool's location to a printer's name in Spoolman, Print3Dash notices within a few seconds.
+- **Usage.** When a print finishes, Print3Dash tells Spoolman how many grams it used, once, so the amount in Spoolman goes down. A print that you move to another spool is corrected on both. This can be switched off. If a printer's Moonraker already reports to Spoolman itself, Print3Dash leaves that printer alone so nothing is counted twice.
+- **Copy-in.** If you already added spools in Print3Dash, you can copy them into Spoolman once. You see the plan first and nothing is written until you confirm.
+
+Your printers are still only ever read. In Spoolman mode Print3Dash writes to your Spoolman (usage and location) and nothing else. Spoolman has no login of its own, so anyone who can reach it on your network can already change it.
 
 ## Run with Docker
 

@@ -21,13 +21,14 @@ from .db import Database
 from .fleet import Fleet, FleetError
 from .hub import BLOCKED_RAW, Hub
 from .moonraker import Moonraker, MoonrakerError
-from .spools import SpoolError, Spools
+from .spoolman import SpoolStore, SpoolmanError, norm_url
+from .spools import ManagedElsewhere, SpoolError
 
 STATIC = Path(__file__).parent / "static"
 
 
 def create_app(settings: Settings, db: Database | None = None, mr_factory: Callable[[str], Moonraker] | None = None,
-               run_background: bool = True) -> FastAPI:
+               run_background: bool = True, sm_transport=None) -> FastAPI:
     db = db or Database(settings.db_path)
     fleet = Fleet(settings, db, mr_factory)
     if not run_background:
@@ -40,8 +41,10 @@ def create_app(settings: Settings, db: Database | None = None, mr_factory: Calla
     async def lifespan(app: FastAPI):
         if run_background:
             fleet.start()
+            spools.sm.start()
         yield
         if run_background:
+            await spools.sm.stop()
             await fleet.stop()
 
     app = FastAPI(title="Print3Dash", version=__version__, lifespan=lifespan)
@@ -168,7 +171,7 @@ def create_app(settings: Settings, db: Database | None = None, mr_factory: Calla
             out.append(j)
         return out
 
-    spools = Spools(db, lambda: jobs_with_live(None), lambda: prefs()["price_per_kg"])
+    spools = SpoolStore(db, lambda: jobs_with_live(None), lambda: prefs()["price_per_kg"], hubs_fn=lambda: fleet.hubs, transport=sm_transport)
     app.state.spools = spools
 
     def spool_checked(pid: int, lv: dict) -> dict | None:
@@ -219,7 +222,7 @@ def create_app(settings: Settings, db: Database | None = None, mr_factory: Calla
     @app.get("/api/settings")
     async def get_settings():
         return {**prefs(), "read_only": settings.read_only, "version": __version__, "printers": len(db.printers()),
-                "spools": sum(1 for s in db.spools() if not s["archived"])}
+                "spools": (lambda b: sum(1 for i in b.rows if not b.rows[i]["archived"]))(spools.book()), "spool_mode": spools.mode()}
 
     @app.put("/api/settings")
     async def put_settings(body: dict = Body(...)):
@@ -259,16 +262,20 @@ def create_app(settings: Settings, db: Database | None = None, mr_factory: Calla
         fields = {k: body[k] for k in ("name", "address", "color", "record") if k in body}
         if "color" in fields and not (isinstance(fields["color"], str) and len(fields["color"]) == 7 and fields["color"].startswith("#")):
             raise HTTPException(400, "Colour must look like #FF7A2F")
+        before = db.printer(printer_id)
         try:
             row = fleet.update(printer_id, **fields)
         except FleetError as exc:
             raise HTTPException(400, str(exc))
+        if before and "name" in fields and before["name"] != row["name"]:
+            await spools.sm.printer_renamed(before["name"], row["name"])
         return card(fleet.hubs[row["id"]]) if row["id"] in fleet.hubs else {"id": row["id"], "name": row["name"]}
 
     @app.delete("/api/printers/{printer_id}")
     async def printers_delete(printer_id: int):
         if not db.printer(printer_id):
             raise HTTPException(404, "No such printer")
+        await spools.sm.printer_removed(printer_id)
         await fleet.remove(printer_id)
         spools.changed()
         return {"ok": True}
@@ -372,49 +379,62 @@ def create_app(settings: Settings, db: Database | None = None, mr_factory: Calla
         if not db.job(hub.pid, job_id):
             raise HTTPException(404, "Unknown print")
         try:
-            spools.set_print_spool(hub.pid, job_id, body)
+            await spools.set_print_spool(hub.pid, job_id, body)
         except (KeyError, ValueError, TypeError):
             raise HTTPException(400, "Unknown spool")
+        except SpoolmanError as exc:
+            raise HTTPException(502, str(exc))
         return {"ok": True}
 
-    # ---- spools (the app's own inventory: nothing here ever reaches a printer)
-    def spool_errors(fn):
+    # ---- spools: the built-in ones, or Spoolman's, whichever is switched on. Nothing here ever reaches a printer.
+    async def guard(coro):
         try:
-            return fn()
+            return await coro
+        except ManagedElsewhere as exc:
+            raise HTTPException(409, str(exc))
         except SpoolError as exc:
             raise HTTPException(400, str(exc))
         except KeyError:
             raise HTTPException(404, "No such spool or printer")
+        except SpoolmanError as exc:
+            raise HTTPException(502, str(exc))
+
+    def printer_rows(book):
+        return [{"id": p["id"], "name": p["name"], "color": p["color"], "spool": book.on_printer.get(p["id"])} for p in db.printers()]
+
+    def sm_info():
+        return spools.sm.status() if spools.mode() == "spoolman" else None
 
     @app.get("/api/spools")
     async def spools_list():
+        await spools.fresh()
         book = spools.book()
-        return {"spools": [book.view(i) for i in book.rows], "totals": book.totals(),
-                "printers": [{"id": p["id"], "name": p["name"], "color": p["color"], "spool": book.on_printer.get(p["id"])} for p in db.printers()]}
+        return {"spools": [book.view(i) for i in book.rows], "totals": book.totals(), "printers": printer_rows(book),
+                "mode": spools.mode(), "spoolman": sm_info()}
 
     @app.post("/api/spools")
     async def spools_add(body: dict = Body(...)):
-        sid = spool_errors(lambda: spools.add(body))
+        sid = await guard(spools.add(body))
         return spools.book().view(sid)
 
     @app.get("/api/spools/{spool_id}")
     async def spools_get(spool_id: int):
+        await spools.fresh()
         book = spools.book()
         if spool_id not in book.rows:
             raise HTTPException(404, "No such spool")
         adjusts = [{"ts": a["ts"], "delta_g": a["delta_g"], "kind": a["kind"], "scale_g": a["scale_g"]} for a in book.adjusts.get(spool_id, [])]
         return {"spool": book.view(spool_id), "prints": list(reversed(book.prints_of(spool_id))), "adjusts": adjusts,
-                "series": book.series(spool_id), "printers": [{"id": p["id"], "name": p["name"], "color": p["color"], "spool": book.on_printer.get(p["id"])} for p in db.printers()],
-                "totals": book.totals()}
+                "series": book.series(spool_id), "printers": printer_rows(book), "totals": book.totals(), "mode": spools.mode(), "spoolman": sm_info()}
 
     @app.patch("/api/spools/{spool_id}")
     async def spools_update(spool_id: int, body: dict = Body(...)):
-        spool_errors(lambda: spools.update(spool_id, body))
+        await guard(spools.update(spool_id, body))
         return spools.book().view(spool_id)
 
     @app.delete("/api/spools/{spool_id}")
     async def spools_delete(spool_id: int):
-        spool_errors(lambda: spools.delete(spool_id))
+        await guard(spools.delete(spool_id))
         return {"ok": True}
 
     @app.post("/api/spools/{spool_id}/load")
@@ -423,18 +443,65 @@ def create_app(settings: Settings, db: Database | None = None, mr_factory: Calla
             printer_id = int(body.get("printer_id"))
         except (TypeError, ValueError):
             raise HTTPException(400, "Choose a printer")
-        spool_errors(lambda: spools.load(spool_id, printer_id))
+        await guard(spools.load(spool_id, printer_id))
         return spools.book().view(spool_id)
 
     @app.post("/api/spools/{spool_id}/unload")
     async def spools_unload(spool_id: int):
-        spool_errors(lambda: spools.unload(spool_id))
+        await guard(spools.unload(spool_id))
         return spools.book().view(spool_id)
 
     @app.post("/api/spools/{spool_id}/weigh")
     async def spools_weigh(spool_id: int, body: dict = Body(...)):
-        result = spool_errors(lambda: spools.weigh(spool_id, body))
+        result = await guard(spools.weigh(spool_id, body))
         return {**result, "spool": spools.book().view(spool_id)}
+
+    # ---- where the spools live (built in, or Spoolman) and the copy-in
+    def spoolman_view():
+        sm = spools.sm
+        copied = db.sm_copy_map()
+        return {**sm.status(), "mode": spools.mode(), "builtin_spools": sum(1 for s in db.spools() if s["id"] not in copied)}
+
+    @app.get("/api/spoolman")
+    async def spoolman_get():
+        if spools.mode() == "spoolman":
+            await spools.sm.refresh(max_age=5)
+        return spoolman_view()
+
+    @app.post("/api/spoolman/test")
+    async def spoolman_test(body: dict = Body(...)):
+        return await guard(spools.sm.probe(str(body.get("url", ""))))
+
+    @app.put("/api/spoolman")
+    async def spoolman_put(body: dict = Body(...)):
+        sm = spools.sm
+        mode = body.get("mode", spools.mode())
+        if mode not in ("builtin", "spoolman"):
+            raise HTTPException(400, "Choose built in or Spoolman")
+        url = sm.url()
+        if "url" in body:
+            url = norm_url(str(body["url"])) if str(body["url"]).strip() else ""
+        if mode == "spoolman":
+            if not url:
+                raise HTTPException(400, "Type the address of your Spoolman first")
+            await guard(sm.probe(url))
+        if "url" in body:
+            db.set_setting("spoolman_url", url)
+        if "storage" in body:
+            db.set_setting("spoolman_storage", (str(body["storage"]).strip() or "Shelf")[:40])
+        if "report" in body:
+            db.set_setting("spoolman_report", "1" if body["report"] else "0")
+        db.set_setting("spool_mode", mode)
+        spools.changed()
+        if mode == "spoolman":
+            await sm.refresh()
+        return spoolman_view()
+
+    @app.post("/api/spoolman/copy-in")
+    async def spoolman_copy_in(body: dict = Body(...)):
+        result = await guard(spools.sm.copy_in(spools.builtin, bool(body.get("apply"))))
+        spools.changed()
+        return result
 
     @app.get("/api/fleet")
     async def fleet_summary(days: int = Query(30, ge=7, le=365)):

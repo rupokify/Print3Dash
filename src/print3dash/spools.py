@@ -30,6 +30,10 @@ class SpoolError(ValueError):
     """Something the user typed is not usable."""
 
 
+class ManagedElsewhere(SpoolError):
+    """The action belongs to the other place spools live (Spoolman), so it is not offered here."""
+
+
 # ------------------------------------------------------------------ small helpers
 def job_end(job: dict, now: float) -> float:
     if job.get("status") == "in_progress":

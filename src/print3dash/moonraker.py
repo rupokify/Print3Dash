@@ -36,6 +36,15 @@ class Moonraker:
     async def server_info(self) -> dict:
         return await self.get("/server/info")
 
+    async def spoolman_reports(self) -> bool | None:
+        """True when this printer's Moonraker reports filament use to Spoolman itself, False when it has no Spoolman
+        support set up, None when we cannot tell (printer unreachable). Still a plain GET."""
+        try:
+            data = await self.get("/server/spoolman/status")
+        except MoonrakerError as exc:
+            return False if "404" in str(exc) else None
+        return bool(isinstance(data, dict) and data.get("spoolman_connected"))
+
     async def history_page(self, start: int = 0, limit: int = 100) -> dict:
         return await self.get("/server/history/list", {"start": start, "limit": limit, "order": "desc"})
 

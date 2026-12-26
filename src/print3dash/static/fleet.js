@@ -317,7 +317,9 @@
   async function manage(openId) {
     $("#main").innerHTML = `<header class="head"><div><h1>Manage printers</h1><div class="muted">Rename, recolour or change the address of a printer, turn recording on or off, or remove it.</div></div>
       <a class="btn primary" href="#/add" style="border-radius:999px">+ Add printer</a></header><section class="card" id="mlist" style="display:flex;flex-direction:column;gap:12px"></section>
+      <section class="card" id="spool-card" style="display:flex;flex-direction:column;gap:14px"></section>
       <section class="card" id="cost-card" style="display:flex;flex-direction:column;gap:12px"></section>`;
+    P3D.spoolSourceCard($("#spool-card")).catch(() => { $("#spool-card").remove(); });
     $("#cost-card").innerHTML = `${h2("coin", "Currency and price", "c")}<div class="muted" style="line-height:1.55;max-width:620px">Used for what each print cost and for the value of your spools, on every printer. A spool's own price is used first when you have given it one. The default price per kg is used for everything else.</div>${P3D.costControls()}`;
     P3D.wireCost($("#cost-card"));
     const list = $("#mlist");
