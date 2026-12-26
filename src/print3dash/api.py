@@ -231,7 +231,7 @@ def create_app(settings: Settings, db: Database | None = None, mr_factory: Calla
                 raise HTTPException(400, "price_per_kg out of range")
             db.set_setting("price_per_kg", str(price))
         if "currency" in body:
-            db.set_setting("currency", str(body["currency"]).strip()[:3] or "$")
+            db.set_setting("currency", str(body["currency"]).strip()[:5] or "$")
         return await get_settings()
 
     # ---- printers

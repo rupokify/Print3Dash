@@ -309,12 +309,42 @@
     every(async () => { try { const x = await papi("/api/advanced"); const el = $("#adv-live"); if (el) el.innerHTML = advLive(x); } catch (e) { /* keep last view */ } }, 5000);
   }
 
+  // ---- currency and price per kg (shared by the Advanced page and Manage printers)
+  const CURRENCIES = [["$", "US dollar"], ["€", "Euro"], ["£", "British pound"], ["¥", "Yen or yuan"], ["₹", "Indian rupee"], ["৳", "Bangladeshi taka"], ["A$", "Australian dollar"],
+    ["C$", "Canadian dollar"], ["NZ$", "New Zealand dollar"], ["CHF", "Swiss franc"], ["kr", "Krona or krone"], ["zł", "Polish złoty"], ["Kč", "Czech koruna"], ["R$", "Brazilian real"],
+    ["Mex$", "Mexican peso"], ["₩", "Korean won"], ["₺", "Turkish lira"], ["₫", "Vietnamese dong"], ["฿", "Thai baht"], ["₱", "Philippine peso"], ["RM", "Malaysian ringgit"],
+    ["S$", "Singapore dollar"], ["HK$", "Hong Kong dollar"], ["AED", "UAE dirham"], ["SAR", "Saudi riyal"], ["R", "South African rand"]];
+  function costControls() {
+    const cur = state.settings.currency || "$", known = CURRENCIES.some(([c]) => c === cur);
+    return `<div style="display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap">
+      <label class="field" style="font-size:12px;color:var(--mut)">Currency<select class="input" id="cur-sel" style="width:230px">${CURRENCIES.map(([c, n]) => `<option value="${esc(c)}" ${c === cur ? "selected" : ""}>${esc(c)}  ·  ${esc(n)}</option>`).join("")}<option value="__other" ${known ? "" : "selected"}>Other…</option></select></label>
+      <label class="field" id="cur-other-wrap" style="font-size:12px;color:var(--mut)" ${known ? "hidden" : ""}>Symbol<input class="input" id="cur-other" maxlength="5" value="${known ? "" : esc(cur)}" style="width:80px" placeholder="e.g. Rs"></label>
+      <label class="field" style="font-size:12px;color:var(--mut)">Default price per kg<input class="input" id="price" type="number" min="0" step="0.5" value="${esc(state.settings.price_per_kg)}" style="width:110px"></label>
+      <span id="cost-msg" role="status" style="font-size:12px;min-height:18px;padding-bottom:10px"></span></div>`;
+  }
+  function wireCost(root) {
+    const msg = root.querySelector("#cost-msg"), sel = root.querySelector("#cur-sel"), other = root.querySelector("#cur-other"), wrap = root.querySelector("#cur-other-wrap"), price = root.querySelector("#price");
+    const save = async () => {
+      const symbol = sel.value === "__other" ? other.value.trim() : sel.value;
+      wrap.hidden = sel.value !== "__other";
+      if (!symbol) { msg.style.color = "var(--mut)"; msg.textContent = "Type the symbol to use."; return; }
+      try {
+        const r = await send("PUT", "/api/settings", { price_per_kg: parseFloat(price.value) || 0, currency: symbol });
+        state.settings = { ...state.settings, ...r };
+        msg.style.color = "var(--good)"; msg.textContent = `Saved. Amounts now show as ${money(12.5)}.`;
+      } catch (e) { msg.style.color = "var(--bad)"; msg.textContent = e.message; }
+    };
+    sel.onchange = () => { if (sel.value === "__other") { wrap.hidden = false; other.focus(); } else save(); };
+    other.onchange = save; price.onchange = save;
+  }
+  P3D.costControls = costControls; P3D.wireCost = wireCost;
+
   function renderRecCard(rec) {
     const el = $("#rec-card");
     if (!el) return;
     const on = rec.record;
     el.innerHTML = `<div style="flex:1 1 320px;min-width:0;display:flex;flex-direction:column;gap:6px">${h2("rec", "Recording")}<div class="muted" style="line-height:1.55;max-width:520px">Off by default. The dashboard reads the printer's own history. Turn recording on to also save temperature curves and filament per layer while a print runs on <strong style="color:var(--text)">${esc(cur().name)}</strong>, as long as this app is running.</div>
-      <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:6px"><label class="muted" style="font-size:12px">Price per kg (all printers) <input class="input" id="price" type="number" min="0" step="0.5" value="${rec.price_per_kg}" style="width:80px"></label><label class="muted" style="font-size:12px">Currency <input class="input" id="cur" maxlength="3" value="${esc(state.settings.currency)}" style="width:56px"></label></div></div>
+      <div style="margin-top:6px">${costControls()}</div></div>
       <div style="flex:1 1 420px;min-width:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">
         <button type="button" class="choice ${on ? "" : "on"}" data-rec="0"><span style="font-weight:600">📜 History only ${on ? "" : `<span class="chip printing" style="margin-left:6px">Active</span>`}</span><span class="muted" style="font-size:12px">Totals, filament and status from the printer. Unrecorded prints are labelled.</span></button>
         <button type="button" class="choice ${on ? "on" : ""}" data-rec="1"><span style="font-weight:600">🔴 Record during prints ${on ? `<span class="chip printing" style="margin-left:6px">Active</span>` : ""}</span><span class="muted" style="font-size:12px">One sample every ${rec.record_interval} s while printing, about 40 KB per print.</span></button></div>`;
@@ -323,8 +353,7 @@
       await P3D.refreshPrinters();
       renderRecCard({ ...rec, record: b.dataset.rec === "1" });
     }));
-    const save = async () => { const r = await send("PUT", "/api/settings", { price_per_kg: parseFloat($("#price").value) || 0, currency: $("#cur").value || "$" }); state.settings = { ...state.settings, ...r }; };
-    $("#price").onchange = save; $("#cur").onchange = save;
+    wireCost(el);
   }
 
   // The editor for one printer: name, address, colour, (optionally) recording, and removal.

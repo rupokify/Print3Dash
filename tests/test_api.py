@@ -30,6 +30,8 @@ def test_health_and_global_settings(settings, db):
     r = c.put("/api/settings", json={"price_per_kg": 25, "currency": "€"}).json()
     assert r["price_per_kg"] == 25 and r["currency"] == "€" and r["read_only"] is True
     assert c.put("/api/settings", json={"price_per_kg": -1}).status_code == 400
+    assert c.put("/api/settings", json={"currency": " Mex$ "}).json()["currency"] == "Mex$"      # symbols up to five characters
+    assert c.put("/api/settings", json={"currency": "   "}).json()["currency"] == "$"            # blank falls back to the dollar sign
 
 
 def test_no_printers_yet(settings, db):

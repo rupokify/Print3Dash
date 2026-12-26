@@ -30,7 +30,7 @@
   const ppath = (path, pid = state.pid) => (typeof pid === "number" ? `${path}${path.includes("?") ? "&" : "?"}printer=${pid}` : path);
   const papi = (path, opts) => api(ppath(path), opts);
   const send = (method, path, body) => api(path, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
-  const money = (v) => `${state.settings.currency}${Number(v).toFixed(2)}`;
+  const money = (v) => { const c = state.settings.currency || "$"; return `${c}${/\p{L}$/u.test(c) ? " " : ""}${Number(v).toFixed(2)}`; };
   const printerById = (id) => state.printers.find((p) => p.id === Number(id));
   const cur = () => printerById(state.pid);
 
