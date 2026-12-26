@@ -421,7 +421,7 @@
       wire();
     };
     const msg = (html, tone) => { const m = el.querySelector("#sm-msg"); m.style.color = tone || "var(--text)"; m.innerHTML = html; };
-    const save = async (body) => { st = await send("PUT", "/api/spoolman", body); state.settings.spool_mode = st.mode; paint(); };
+    const save = async (body) => { st = await send("PUT", "/api/spoolman", body); state.settings.spool_mode = st.mode; if (LD.renderFooter) LD.renderFooter(); paint(); };
     function wire() {
       const url = () => el.querySelector("#sm-url").value;
       el.querySelector("#sm-test").onclick = async () => {

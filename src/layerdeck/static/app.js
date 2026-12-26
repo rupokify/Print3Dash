@@ -79,12 +79,13 @@
         <button class="theme-btn" id="theme" type="button"></button>
         ${state.auth.enabled ? `<button class="theme-btn" id="logout" type="button">${icon("logout", 18)}<span>Sign out</span></button>` : ""}
       </nav>
-      <main class="main" id="main"></main></div>`;
+      <div class="colw"><main class="main" id="main"></main><footer class="foot" id="foot" aria-label="About this app"></footer></div></div>`;
     if ($("#logout")) $("#logout").onclick = signOut;
     $("#theme").onclick = () => { setTheme(U.theme() === "dark" ? "light" : "dark"); themeBtn(); route(); };
     $("#pswitch").onchange = (e) => { const v = e.target.value; e.target.value = ""; if (v) go(v); };
     themeBtn();
     renderSidebar();
+    renderFooter();
   }
   function standalone(html) {
     state.shellOn = false;
@@ -129,6 +130,25 @@
       ...state.printers.map((p) => `<option value="#/p/${p.id}" ${pid === p.id ? "selected" : ""}>${esc(p.name)}</option>`),
       `<option value="#/add">+ Add printer</option>`, `<option value="#/printers">Manage printers</option>`].join("");
     $("#pswitch").innerHTML = sw;
+  }
+
+
+  // ---------------------------------------------------------------- footer
+  const SITE = "https://rupokify.github.io/LayerDeck/", REPO = "https://github.com/rupokify/LayerDeck";
+  let smVersion = null;
+  function renderFooter() {
+    const el = $("#foot");
+    if (!el) return;
+    const ext = (href, label) => `<a href="${href}" target="_blank" rel="noopener">${label}</a>`;
+    const sm = state.settings.spool_mode === "spoolman" && smVersion ? `<span class="sep">·</span><span>Spoolman ${esc(smVersion.version)}${smVersion.connected === false ? " (not reachable)" : ""}</span>` : "";
+    el.innerHTML = `<span><strong>LayerDeck</strong> ${state.settings.version ? "v" + esc(state.settings.version) : ""}</span>${sm}
+      <span class="sep">·</span>${ext(REPO + "/wiki", "Documentation")}<span class="sep">·</span>${ext(REPO + "/issues/new?template=bug-report.yml", "Report an issue")}
+      <span class="sep">·</span>${ext(REPO + "/issues/new?template=printer-report.yml", "Report a printer test")}<span class="sep">·</span>${ext(REPO + "/releases", "What's new")}<span class="sep">·</span>${ext(SITE, "Website")}`;
+    if (state.settings.spool_mode === "spoolman" && !smVersion) {
+      smVersion = { version: "", connected: null };       // ask once; a plain fetch so moving between pages can't drop the answer
+      fetch("/api/spoolman").then((r) => (r.ok ? r.json() : null)).then((d) => { if (d && d.version) { smVersion = { version: d.version, connected: d.connected }; renderFooter(); } else smVersion = null; }).catch(() => { smVersion = null; });
+    }
+    if (state.settings.spool_mode !== "spoolman") smVersion = null;
   }
 
   // ---------------------------------------------------------------- data
@@ -187,6 +207,7 @@
       if (state.page === "print") await P.print(decodeURIComponent(rest[1] || ""));
       else await P[state.page]();
       window.scrollTo(0, 0);
+      renderFooter();
     } catch (e) {
       if (e.message === "signed out" || e.stale || seq !== state.routeSeq) return;   // an old page failing must not cover the new one
       ensureShell();
@@ -241,7 +262,7 @@
 
   // ---------------------------------------------------------------- start
   const LD = window.LD = { state, $, api, papi, ppath, send, money, every, go, route, ensureShell, standalone, renderSidebar,
-    refreshPrinters, printerById, cur, stopCamera, BRAND, pollLive, pages: {} };
+    refreshPrinters, printerById, cur, stopCamera, renderFooter, BRAND, pollLive, pages: {} };
 
   async function start() {
     window.addEventListener("hashchange", route);
