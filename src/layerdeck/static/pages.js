@@ -269,7 +269,7 @@
     let a;
     try { a = await papi("/api/advanced"); }
     catch (e) {
-      if (e.message === "signed out") return;
+      if (e.message === "signed out" || e.stale) return;
       $("#main").innerHTML = `<header class="head"><div>${titleOf(p)}<div class="muted">Advanced</div></div></header><section class="card" id="printer-card"></section><div class="notice">Can't read this printer right now: ${esc(e.message)}</div>`;
       renderPrinterCard(p);
       return;

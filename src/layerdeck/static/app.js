@@ -10,21 +10,29 @@
     printers: [], pid: null, lastPid: null,
     settings: { currency: "$", price_per_kg: 20, record_interval: 5 },
     auth: { enabled: false, username: "" }, authed: true, loginShown: false,
-    live: null, timers: [], page: null, hooks: {}, shellOn: false,
+    live: null, timers: [], page: null, hooks: {}, shellOn: false, routeSeq: 0,
     q: { sort: "filament", material: "", printer: "" }, cam: "model", stageKey: null, camTimer: null, lastPrint: null,
   };
 
+  // A page that is still loading when you move on must not touch the page you moved to. Every route gets a number,
+  // and an answer that arrives after the number changed is dropped (it throws a "stale" error that nothing shows).
+  const stale = () => Object.assign(new Error("page changed"), { stale: true });
   async function api(path, opts) {
+    const seq = state.routeSeq;
+    const write = !!(opts && opts.method && opts.method !== "GET");   // something you did on purpose always finishes properly
     const r = await fetch(path, opts);
     if (r.status === 401 && !path.startsWith("/api/auth/")) { authLost(); throw new Error("signed out"); }
     if (!r.ok) {
       let detail = "";
       try { detail = (await r.json()).detail || ""; } catch (e) { /* not json */ }
+      if (!write && seq !== state.routeSeq) throw stale();
       const err = new Error(detail || `${path}: ${r.status}`);
       err.status = r.status;
       throw err;
     }
-    return r.json();
+    const data = await r.json();
+    if (!write && seq !== state.routeSeq) throw stale();
+    return data;
   }
   // printer scoped calls carry ?printer=<current id>
   const ppath = (path, pid = state.pid) => (typeof pid === "number" ? `${path}${path.includes("?") ? "&" : "?"}printer=${pid}` : path);
@@ -134,7 +142,7 @@
   }
   async function pollLive() {
     if (!state.authed || typeof state.pid !== "number") return;
-    try { state.live = await papi("/api/live"); } catch (e) { if (e.message === "signed out") return; state.live = { connected: false, state: "unknown", error: String(e.message) }; }
+    try { state.live = await papi("/api/live"); } catch (e) { if (e.message === "signed out" || e.stale) return; state.live = { connected: false, state: "unknown", error: String(e.message) }; }
     if (state.hooks.live) state.hooks.live();
   }
 
@@ -151,6 +159,7 @@
   }
 
   async function route() {
+    const seq = ++state.routeSeq;
     clearTimers();
     state.live = null;
     const parts = (location.hash.replace(/^#/, "") || "/").split("/").filter(Boolean);
@@ -179,7 +188,7 @@
       else await P[state.page]();
       window.scrollTo(0, 0);
     } catch (e) {
-      if (e.message === "signed out") return;
+      if (e.message === "signed out" || e.stale || seq !== state.routeSeq) return;   // an old page failing must not cover the new one
       ensureShell();
       $("#main").innerHTML = `<div class="notice">Something went wrong loading this page: ${esc(e.message)}</div>`;
     }
